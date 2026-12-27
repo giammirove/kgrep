@@ -3,6 +3,7 @@
 #![cfg_attr(all(target_env = "gnu", not(test)), no_main)]
 mod cpu;
 mod faster;
+mod ordered;
 mod rt;
 mod generated;
 mod ripgrep;

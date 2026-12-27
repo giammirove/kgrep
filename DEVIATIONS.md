@@ -62,7 +62,7 @@ The searching is still bgrep's. These make up for what the replaced parts and Ru
 
 ## Added for speed
 
-These are not in bgrep. They are in `src/faster.rs`, and `make plain` builds kgrep without them.
+These are not in bgrep. They are in `src/faster.rs` and `src/ordered.rs`, and `make plain` builds kgrep without them.
 
 - The text a match must contain is collected for every alphabet; bgrep collects ASCII only. A line without that text
   never reaches the regex engine. (`regex_req_lits_walk`)
@@ -79,6 +79,11 @@ For all searches of folders and large files, whatever the pattern:
 - Each thread that searches a folder has its own table of open files. Threads share one by default, and wait for each other
   whenever they open or close a file. (`own_files`; needs Linux 5.9, and stays shared where that isn't allowed)
 - With several threads, large files in a folder are read. bgrep maps them into memory, which also makes threads wait.
+- Threads that search one large file and print lines don't wait for each other. bgrep works in rounds: each thread searches a
+  block, all wait, one prints, and with line numbers the blocks are searched a second time. Here each thread takes the next
+  block, numbers and formats its lines in one go, and blocks are printed in order as they get ready. This also works at a
+  terminal, where bgrep uses one thread. Context (`-C`), `--json`, `--stats`, `--vimgrep` and `-m` still use bgrep's way.
+  (`src/ordered.rs`)
 - One file is searched by up to 8 threads. bgrep uses 4 unless `-j` asks for more. (`bgrep_single_file_workers`)
 - Up to six threads start as soon as the options are read, while the main thread still prepares the search and reads ignore
   files. The others start when there is work for them. bgrep starts all of them right before the search. (`start_helpers`, `Crew`)

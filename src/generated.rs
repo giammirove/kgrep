@@ -6286,7 +6286,7 @@ let mut fd: std_os_Fd = std_os_from_raw(raw_fd);
 let _defer1 = rt::defer(|| { std_os_close_quiet((fd).clone()); });
 let mut paint: bgrep_Paint = bgrep_make_paint(path, &(*opts), color, shape);
 let mut workers: u64 = bgrep_par_threads((*opts).threads);
-if !(matches!(&sink_mode, bgrep_SinkMode::LineFlush)) {
+if !(matches!(&sink_mode, bgrep_SinkMode::LineFlush)) || crate::ordered::suits(&(*opts), shape) {
 let mut size: u64 = std_os_regular_file_size(&fd);
 if (size >= bgrep_PAR_HUGE_MIN) {
 let mut sf_w: u64 = bgrep_single_file_workers(&(*opts), workers, size, &(*e));
@@ -6304,7 +6304,7 @@ return Ok(hit);
 };
 if (sf_w > 1u64) && !((*opts).passthru) && !(matches!(&shape, bgrep_Shape::Context)) && matches!(&(*opts).limit, None) {
 let mut early_hit: bool = ((cut > 0u64) && (bgrep_count_block(&std_bytes_Bytes_view_of(&(*scratch))[0u64 as usize..cut as usize], &(*opts), &(*e), Some(1u64))? > 0u64));
-if !(early_hit) {
+if !(early_hit) || crate::ordered::suits(&(*opts), shape) {
 std_bytes_Bytes_clear(&mut (*scratch));
 return Ok(bgrep_huge_search_par(path, &(*opts), &(*e), sf_w, origin, &mut (*scratch), &mut (*sink), &mut (*ctx), &paint, shape, &fd, raw_fd, size, sink_mode)?);
 };
@@ -7823,7 +7823,7 @@ return Ok(hit);
 };
 let mut workers: u64 = bgrep_single_file_workers(&(*opts), bgrep_par_threads((*opts).threads), size, &(*e));
 let mut ctx_ok: bool = (!(matches!(&shape, bgrep_Shape::Context)) || (((*opts).before <= 64u64) && ((*opts).after <= 64u64)));
-if (workers > 1u64) && !((*opts).passthru) && !((huge_line && ((*opts).json || (*opts).vimgrep))) && (size >= bgrep_PAR_HUGE_MIN) && ctx_ok && !(matches!(&sink_mode, bgrep_SinkMode::LineFlush)) && matches!(&(*opts).limit, None) {
+if (workers > 1u64) && !((*opts).passthru) && !((huge_line && ((*opts).json || (*opts).vimgrep))) && (size >= bgrep_PAR_HUGE_MIN) && ctx_ok && (!(matches!(&sink_mode, bgrep_SinkMode::LineFlush)) || crate::ordered::suits(&(*opts), shape)) && matches!(&(*opts).limit, None) {
 return Ok(bgrep_huge_search_par(path, &(*opts), &(*e), workers, origin, &mut (*carry), &mut (*sink), &mut (*ctx), &(*paint), shape, &(*fd), raw_fd, size, sink_mode)?);
 };
 if let Some(mut hit) = bgrep_try_search_huge_mapped_lines(path, &(*opts), &(*e), &(*fd), size, origin, &mut (*carry), &mut (*sink), &mut (*ctx), &(*paint), shape, sink_mode)? {
@@ -9741,6 +9741,12 @@ let mut in_pool: bgrep_PreadBufPool = bgrep_PreadBufPool_new();
 let mut out_pool: bgrep_PreadBufPool = bgrep_PreadBufPool_new();
 let mut jobs: std_Vec<bgrep_PreadJob> = std_Vec { items: vec![] };
 let mut first_lines: std_Vec<u64> = std_Vec { items: vec![] };
+if crate::ordered::suits(&(*opts), shape) {
+if crate::ordered::search(path, &(*opts), &(*e), cur_w, color, shape, sink_mode, raw_fd, size, !(skip_nul), hold, &mut st, &mut (*sink), &mut (*ctx))? {
+return Ok(bgrep_finish_stream_ok(path, &(*opts), &(*e), st, size, &mut (*sink), &mut (*ctx), &(*paint), shape, sink_mode)?);
+};
+wave_off = st.base;
+};
 while (wave_off < size) && !(st.done) {
 let mut wave_cap: u64 = ((cur_w * wins_per_w) * win_size);
 let mut rem: u64 = (size - wave_off);
