@@ -1,0 +1,25 @@
+[package]
+name = "kgrep"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Blood's bgrep, translated to Rust, to test whether the language or the code makes it fast"
+publish = false
+
+[dependencies]
+compact_str = { version = "0.9", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+strip = true
+
+# Release speed, but every skipped bounds check is verified: make verify
+[profile.verify]
+inherits = "release"
+debug-assertions = true
+lto = "off"
+codegen-units = 16

@@ -1,0 +1,3 @@
+[build]
+# AVX2, the same CPU level as the official bgrep linux-x64 build
+rustflags = ["-C", "target-cpu=x86-64-v3"]
