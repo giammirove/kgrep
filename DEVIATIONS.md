@@ -84,6 +84,11 @@ For all searches of folders and large files, whatever the pattern:
   block, numbers and formats its lines in one go, and blocks are printed in order as they get ready. This also works at a
   terminal, where bgrep uses one thread. `--vimgrep`, `-m` and more than 64 lines of context still use bgrep's way.
   (`src/ordered.rs`)
+- Threads with nothing else to do help with large files in a folder (4 MB and more) in the same way, and leave when the
+  folder has work for them. In bgrep one thread searches each of those files. (`ordered::in_folder`)
+- A folder with only files in it is searched like any other when printing lines without line numbers. bgrep first splits its
+  large files into parts, and if a part has more than 1 MB of output, throws that away and searches the whole file again with
+  one thread. (`bgrep_flat_stripe_mode`)
 - One file is searched by up to 8 threads. bgrep uses 4 unless `-j` asks for more. (`bgrep_single_file_workers`)
 - Up to six threads start as soon as the options are read, while the main thread still prepares the search and reads ignore
   files. The others start when there is work for them. bgrep starts all of them right before the search. (`start_helpers`, `Crew`)

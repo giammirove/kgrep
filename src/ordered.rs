@@ -4,6 +4,9 @@
 //! Each thread takes the next block, counts its lines, and so knows its first line number as soon as the blocks
 //! before it are counted. It then searches the block and formats what it found while the block is still in the
 //! processor's cache. Blocks are printed in order by whichever thread finishes the next one.
+//!
+//! A large file in a folder is searched like this too. It begins with the thread that found it, others join while
+//! the folder has nothing else for them to do, and leave when it has.
 
 use crate::generated::*;
 use crate::runtime::*;
@@ -50,31 +53,102 @@ struct Out<'a> { st: &'a mut bgrep_StreamState, sink: &'a mut std_bytes_Bytes, c
 struct Search<'a> {
     path: &'a [u8], o: &'a bgrep_Options, e: &'a bgrep_Engine, paint: &'a bgrep_Paint, color: bool, count: bool, shape: bgrep_Shape, mode: bgrep_SinkMode,
     fd: i32, size: u64, blocks: u64, ahead: u64, check_nul: bool, hold: u64,
-    next: AtomicU64, stop: AtomicBool, state: Mutex<State>, changed: Condvar, out: Mutex<Out<'a>>,
+    next: AtomicU64, threads: AtomicU64, stop: AtomicBool, state: Mutex<State>, changed: Condvar, out: Mutex<Out<'a>>,
 }
 
 /// Searches the file from the start, and leaves in `st` how far it came. Returns whether that is the end. If not, there
 /// is a NUL byte somewhere, and the caller goes on from there in bgrep's way, which decides what is still printed.
 pub fn search(path: &[u8], o: &bgrep_Options, e: &bgrep_Engine, paint: &bgrep_Paint, workers: u64, shape: bgrep_Shape, mode: bgrep_SinkMode, fd: i32, size: u64,
               check_nul: bool, hold: u64, st: &mut bgrep_StreamState, sink: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx) -> Result<bool, Fail> {
-    let s = Search {
-        path, o, e, paint, color: paint.fmt.color, count: o.line_number || o.json || matches!(shape, bgrep_Shape::Context), shape, mode, fd, size, blocks: size.div_ceil(BLOCK), ahead: workers * AHEAD, check_nul, hold,
-        next: AtomicU64::new(0), stop: AtomicBool::new(false), changed: Condvar::new(),
-        state: Mutex::new(State { blocks: VecDeque::new(), first: 0, counted: 0, clean: 0, lines: 1, printing: false, waiting: 0, spare: vec![] }),
-        out: Mutex::new(Out { st, sink, ctx, began: false, error: None }),
-    };
-    std_tasks_run_workers(workers.min(s.blocks), |_| s.work());
-    let out = s.out.into_inner().unwrap();
-    if let Some(e) = out.error { return Err(e) }
-    let done = s.state.into_inner().unwrap().first == s.blocks;
-    if done { out.st.base = size }
-    Ok(done)
+    let s = Search::new(path, o, e, paint, workers, shape, mode, fd, size, check_nul, hold, st, sink, ctx);
+    std_tasks_run_workers(workers.min(s.blocks), |_| s.work(None, true));
+    s.finish()
+}
+
+/// Files in folders from this size on are worth more than one thread.
+const SHARED_MIN: u64 = 4 << 20;
+/// Blocks that must be left for each thread before another joins. Below that, starting it doesn't save any time.
+const JOIN_FOR: u64 = 16;
+/// Threads that joined others in searching a file.
+static JOINED: AtomicU64 = AtomicU64::new(0);
+struct Joining<'s, 'e> { scope: &'s std::thread::Scope<'s, 'e>, free: &'s (dyn Fn() -> u64 + Sync), most: u64 }
+
+thread_local! { static FOLDER: std::cell::Cell<Option<(&'static std_sync_Atomic<u64>, u64)>> = const { std::cell::Cell::new(None) } }
+/// While this exists, the calling thread is one of those that search a folder, with `live` pieces of work left
+/// and up to `workers` threads. The folder may have started fewer, one for each file.
+pub struct InFolder;
+impl InFolder {
+    pub fn new(live: &std_sync_Atomic<u64>, workers: u64) -> Self {
+        // SAFETY: `live` belongs to the folder's threads, and is forgotten before the calling thread is done.
+        if workers > 1 { FOLDER.set(Some((unsafe { &*(live as *const std_sync_Atomic<u64>) }, workers))) }
+        InFolder
+    }
+}
+impl Drop for InFolder { fn drop(&mut self) { FOLDER.set(None) } }
+
+/// Searches a large file in a folder if this thread is one of several. Others join while the folder has no work for
+/// them. Returns nothing if the file has to be searched in bgrep's way, with everything as it was before.
+pub fn in_folder(path: &[u8], o: &bgrep_Options, e: &bgrep_Engine, paint: &bgrep_Paint, shape: bgrep_Shape, fd: i32, size: u64,
+                 sink: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx) -> Result<Option<bgrep_FileHit>, Fail> {
+    if size < SHARED_MIN || !suits(o, shape) || !bgrep_can_map_encoding(o) { return Ok(None) }
+    let Some((live, workers)) = FOLDER.get() else { return Ok(None) };
+    let free = &|| workers.saturating_sub(std_sync_Atomic_load(live, std_sync_Ordering::Relaxed));
+    let start_ns = if o.json || o.stats { crate::rt::now_ns() } else { 0 };
+    let mut st = bgrep_StreamState { base: 0, line_no: 1, remaining: None, matched_lines: 0, matches: 0, started: false, stopped: None, stop_line: 0,
+        done: false, binary_offset: None, bytes_printed: 0, start_ns, last_match_end: 0, keep_summary_after: false };
+    let (before, ctx_before) = (std_bytes_Bytes_len(sink), ctx.clone());
+    let most = crate::faster::threads_for_one_file();
+    let s = Search::new(path, o, e, paint, most, shape, bgrep_SinkMode::Buffer, fd, size, !o.text, 0, &mut st, sink, ctx);
+    // Threads started here can use `fd`. Those of the folder have their own tables of open files.
+    std::thread::scope(|scope| s.work(Some(&Joining { scope, free, most }), true));
+    if s.finish()? { return Ok(Some(bgrep_finish_stream_ok(path, o, e, st, size, sink, ctx, paint, shape, bgrep_SinkMode::Buffer)?)) }
+    std_bytes_Bytes_truncate(sink, before);
+    *ctx = ctx_before;
+    Ok(None)
 }
 
 impl<'a> Search<'a> {
-    fn work(&self) {
+    fn new(path: &'a [u8], o: &'a bgrep_Options, e: &'a bgrep_Engine, paint: &'a bgrep_Paint, workers: u64, shape: bgrep_Shape, mode: bgrep_SinkMode, fd: i32, size: u64,
+           check_nul: bool, hold: u64, st: &'a mut bgrep_StreamState, sink: &'a mut std_bytes_Bytes, ctx: &'a mut bgrep_Ctx) -> Self { Search {
+        path, o, e, paint, color: paint.fmt.color, count: o.line_number || o.json || matches!(shape, bgrep_Shape::Context), shape, mode, fd, size, blocks: size.div_ceil(BLOCK), ahead: workers * AHEAD, check_nul, hold,
+        next: AtomicU64::new(0), threads: AtomicU64::new(1), stop: AtomicBool::new(false), changed: Condvar::new(),
+        state: Mutex::new(State { blocks: VecDeque::new(), first: 0, counted: 0, clean: 0, lines: 1, printing: false, waiting: 0, spare: vec![] }),
+        out: Mutex::new(Out { st, sink, ctx, began: false, error: None }),
+    } }
+    fn finish(self) -> Result<bool, Fail> {
+        let out = self.out.into_inner().unwrap();
+        if let Some(e) = out.error { return Err(e) }
+        let done = self.state.into_inner().unwrap().first == self.blocks;
+        if done { out.st.base = self.size }
+        Ok(done)
+    }
+
+    /// Lets one more thread join if there is a free one and enough left to do.
+    fn grow<'s, 'e>(&'s self, j: &Joining<'s, 'e>) {
+        let threads = self.threads.load(Relaxed);
+        if threads >= j.most || self.next.load(Relaxed) + JOIN_FOR * threads >= self.blocks { return }
+        let joined = JOINED.load(Relaxed);
+        if joined >= (j.free)() || JOINED.compare_exchange(joined, joined + 1, Relaxed, Relaxed).is_err() { return }
+        self.threads.fetch_add(1, Relaxed);
+        let (scope, free, most) = (j.scope, j.free, j.most);
+        let work = move || {
+            self.work(Some(&Joining { scope, free, most }), false);
+            self.threads.fetch_sub(1, Relaxed);
+            JOINED.fetch_sub(1, Relaxed);
+        };
+        if std::thread::Builder::new().spawn_scoped(scope, work).is_err() {
+            self.threads.fetch_sub(1, Relaxed);
+            JOINED.fetch_sub(1, Relaxed);
+        }
+    }
+
+    fn work<'s, 'e>(&'s self, joining: Option<&Joining<'s, 'e>>, first: bool) {
         let mut buf = std_bytes_Bytes_new();
         while !self.stop.load(Relaxed) {
+            if let Some(j) = joining {
+                if !first && JOINED.load(Relaxed) > (j.free)() { return }
+                self.grow(j);
+            }
             let i = self.next.fetch_add(1, Relaxed);
             if i >= self.blocks { return }
             let mut s = self.state.lock().unwrap();

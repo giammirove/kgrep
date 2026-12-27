@@ -31810,6 +31810,7 @@ let mut hit = *hit;
 Ok(hit)
 }
 None => {
+if let Some(hit) = (match crate::ordered::in_folder(shown_v, &(*cfg.opts), &(*cfg.engine), &paint, shape, std_os_BorrowedFd_raw_fd(std_os_Fd_borrow(&hfd)), size, &mut (*out), &mut (*ctx)) { Ok(v) => v, Err(e) => break 't3 Err(e) }) { break 't3 Ok(Ok(hit)) };
 Ok((match bgrep_huge_search_serial(shown_v, &(*cfg.opts), &(*cfg.engine), &mut (*scratch), &mut (*out), &mut (*ctx), &paint, shape, &hfd, size, bgrep_PathOrigin::Walked, bgrep_CHUNK, bgrep_SinkMode::Buffer) { Ok(v) => v, Err(e) => break 't3 Err(e) }))
 }
 })
@@ -31853,6 +31854,7 @@ fi += 1_u64;
 };
 }
 pub fn bgrep_run_lean_worker(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut pool: &bgrep_LeanPool, crew: Option<&crate::faster::Crew>) -> bgrep_LeanWorkerRes {
+let _folder = crate::ordered::InFolder::new(&(*pool).live, bgrep_par_threads((*cfg.opts).threads));
 let mut dent_buf: std_bytes_Bytes = std_bytes_Bytes_new();
 let mut names: std_bytes_Bytes = std_bytes_Bytes_new();
 let mut spans: std_Vec<walk_RawDirItem> = std_Vec { items: vec![] };
@@ -33490,6 +33492,9 @@ let mut hit = *hit;
 Ok(hit)
 }
 None => {
+if matches!(&key, None) && matches!(&fcfg.sink_mode, bgrep_SinkMode::Buffer) {
+if let Some(hit) = (match crate::ordered::in_folder(shown, &(*opts), &(*engine), &paint, fcfg.shape, std_os_BorrowedFd_raw_fd(std_os_Fd_borrow(&hfd)), size, &mut (*out), &mut (*ctx)) { Ok(v) => v, Err(e) => break 't2 Err(e) }) { break 't2 Ok(Ok(hit)) };
+};
 Ok((match { let a4_7 = fcfg.shape; let a4_12 = fcfg.sink_mode; bgrep_huge_search_serial_learn(shown, &(*opts), &(*engine), &mut (*scratch), &mut (*out), &mut (*ctx), &paint, a4_7, &hfd, size, bgrep_PathOrigin::Walked, bgrep_CHUNK, a4_12, &mut acc, key, &mut (*log)) } { Ok(v) => v, Err(e) => break 't2 Err(e) }))
 }
 })
@@ -34839,6 +34844,7 @@ let mut ep: std_bytes_Bytes = bgrep_format_shown_leaf(shown_prefix, rel_bytes, l
 Some(bgrep_fmt_errno_msg(std_bytes_Bytes_view_of(&ep), bgrep_broken_symlink_errno(&(*dir), &(*names), off, len)))
 }
 pub fn bgrep_run_unsorted_worker(mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut roots: &[bgrep_UnsortedRoot], mut wcfg: bgrep_UnsortedWalk<'_>, mut pc: bgrep_UnsortedPoolCfg, mut pool: &bgrep_UnsortedPool, crew: Option<&crate::faster::Crew>) -> bgrep_UnsortedWorkerRes {
+let _folder = crate::ordered::InFolder::new(&(*pool).live, bgrep_par_threads((*wcfg.opts).threads));
 let mut shape: bgrep_Shape = bgrep_file_shape(&(*wcfg.opts));
 let mut fcfg: bgrep_WalkFileCfg = bgrep_WalkFileCfg { color: pc.color, shape: shape, early_64k: bgrep_is_early_stream(&(*wcfg.opts), shape), sink_mode: bgrep_SinkMode::Buffer, expect_reg: false, trust_short: false, allow_mmap: ((*wcfg.opts).walk_mmap && !(crate::faster::ON && (pc.workers > 1_u64))) };
 let mut files: bgrep_UnsortedFiles<'_> = bgrep_UnsortedFiles { opts: wcfg.opts, engine: wcfg.engine, frag_bytes: wcfg.frag_bytes, fcfg: fcfg, flush_cap: pc.flush_cap, sink_mode: pc.sink_mode };
@@ -35830,7 +35836,7 @@ return None;
 if matches!(&(*opts).mode, bgrep_Mode::Count) && matches!(&shape, bgrep_Shape::Plain) {
 return Some(bgrep_FlatStripeMode::Count);
 };
-if bgrep_is_direct_human(&(*opts), color, shape) && !((*opts).line_number) {
+if bgrep_is_direct_human(&(*opts), color, shape) && !((*opts).line_number) && !crate::faster::ON {
 return Some(bgrep_FlatStripeMode::Human);
 };
 None
