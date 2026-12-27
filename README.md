@@ -17,7 +17,8 @@ function by function. If Blood were the reason, the translation would be slower.
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
 
-kgrep has since gained a few searches that bgrep doesn't have, mostly for text that isn't English. With them it reaches
+kgrep has since gained a few searches that bgrep doesn't have, for text that isn't English and for patterns without
+fixed text. With them it reaches
 **2.64x** on ripgrep's suite. That says nothing about the languages, so the table leaves them out, and `make plain`
 builds kgrep without them. None of the 13 searches uses them.
 

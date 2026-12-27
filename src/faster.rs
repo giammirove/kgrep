@@ -218,6 +218,403 @@ impl Words {
     }
 }
 
+/// One part of a pattern, for `Stream`: a character of a class; any number of them; one or none.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Part { One(u8), Any(u8), Maybe(u8) }
+
+/// The same with the characters in a row put together: `Word` is a number in `Stream::words`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step { Word(u8, u8), Any(u8), Maybe(u8) }
+
+/// Which bytes a character of a class can start with, also as tables for `pshufb`: for every low
+/// half of a byte, a bit for each high half.
+#[derive(Clone, Debug, PartialEq)]
+struct Class { starts: [u64; 4], low: [u8; 16], high: [u8; 16] }
+
+/// Finds the lines that may match a pattern made of character classes, such as `\w{5}\s+\w{5}`.
+/// It follows 64 starting places at the same time: one bit for each character, and a step of the
+/// pattern is a shift, or an addition whose carry runs through a class. The idea is from Parabix
+/// (Cameron et al., "Bitwise Data Parallelism in Regular Expression Matching", 2014).
+/// It only picks lines. The regex engine still decides, so finding too many is fine:
+/// a character outside ASCII counts as in the class if any character with its first byte is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stream { classes: Vec<Class>, words: Vec<Vec<u8>>, steps: Vec<Step> }
+
+const MAX_CLASSES: usize = 6;
+const MAX_WORDS: usize = 8;
+const MAX_STEPS: usize = 32;
+/// How many groups of 64 characters go through each step of the pattern before the next step.
+const WORDS: usize = if cfg!(test) { 3 } else { 256 };
+
+impl Stream {
+    /// `lines` is false when a match can hold a line break, or lines end otherwise.
+    pub fn new(p: &regex_Parsed, lines: bool) -> Option<Box<Stream>> {
+        if !ON || !lines { return None }
+        let mut b = Builder { p, classes: Vec::new(), run: Vec::new(), best: Vec::new(), left: 1000 };
+        b.walk(p.root, 0);
+        b.end_run();
+        let ones = b.best.iter().filter(|s| matches!(s, Part::One(_))).count();
+        if ones < 3 { return None }
+        let mut s = Stream { classes: b.classes, words: Vec::new(), steps: Vec::new() };
+        let mut i = 0;
+        while i < b.best.len() && s.steps.len() < MAX_STEPS {
+            let word: Vec<u8> = b.best[i..].iter().map_while(|p| match p { Part::One(c) => Some(*c), _ => None }).take(32).collect();
+            i += word.len().max(1);
+            s.steps.push(match b.best[i - 1] {
+                Part::Any(c) => Step::Any(c),
+                Part::Maybe(c) => Step::Maybe(c),
+                Part::One(_) => {
+                    let n = word.len() as u8;
+                    let at = s.words.iter().position(|w| *w == word).unwrap_or(s.words.len());
+                    if at == MAX_WORDS { break }
+                    if at == s.words.len() { s.words.push(word) }
+                    Step::Word(at as u8, n)
+                }
+            });
+        }
+        // The last step must be a word, see `follow`. A shorter pattern finds more lines, not fewer.
+        while !matches!(s.steps.last(), Some(Step::Word(..))) { s.steps.pop(); }
+        Some(Box::new(s))
+    }
+
+    pub fn scan<'a>(&'a self, data: &'a [u8]) -> Scan<'a> {
+        let most = (data.len() / 64 + 1).min(WORDS);
+        let row = || vec![0u64; most + 1];
+        Scan {
+            stream: self, data, most, next: 0, hits: 0, base: vec![0; most + 1], place: 0, end: 0,
+            class: self.classes.iter().map(|_| row()).collect(), rest: [0; MAX_CLASSES], count: 0, rest_base: 0,
+            ends: self.words.iter().map(|_| row()).collect(), at: row(), to: row(), carry: [0; MAX_STEPS],
+        }
+    }
+}
+
+struct Builder<'a> { p: &'a regex_Parsed, classes: Vec<Class>, run: Vec<Part>, best: Vec<Part>, left: usize }
+
+impl Builder<'_> {
+    /// Keeps the longest part of the pattern without anything a `Stream` can't follow.
+    fn end_run(&mut self) {
+        let mut run = std::mem::take(&mut self.run);
+        // A match can start anywhere, so what may be left out at either end says nothing.
+        while matches!(run.last(), Some(Part::Any(_) | Part::Maybe(_))) { run.pop(); }
+        let first = run.iter().position(|s| matches!(s, Part::One(_))).unwrap_or(run.len());
+        run.drain(..first);
+        if let [Part::One(a), Part::Any(b), ..] = run[..] {
+            if a == b { run.remove(1); }
+        }
+        let ones = |r: &[Part]| r.iter().filter(|s| matches!(s, Part::One(_))).count();
+        if ones(&run) > ones(&self.best) { self.best = run }
+    }
+
+    fn push(&mut self, s: Part) {
+        if self.run.len() == 500 { self.end_run() }
+        self.run.push(s);
+    }
+
+    fn class(&mut self, set: u64) -> Option<u8> {
+        let bytes = self.p.byte_mode || self.p.raw_bytes || self.p.raw_ill;
+        let mut starts = [0u64; 4];
+        let mut add = |b: u64| starts[b as usize / 64] |= 1 << (b % 64);
+        for r in &self.p.sets[set as usize].ranges {
+            if r.lo >= r.hi { continue }
+            // A line break is never part of a match.
+            (r.lo..r.hi.min(128)).filter(|&c| c != 10).for_each(&mut add);
+            if r.hi <= 128 { continue }
+            if bytes { return None }
+            let (lo, hi) = (r.lo.max(128), r.hi - 1);
+            for b in 0xc0..=0xffu64 {
+                let (from, to) = match b {
+                    0xc2..=0xdf => ((b & 31) << 6, (b & 31) << 6 | 63),
+                    0xe0..=0xef => ((b & 15) << 12, (b & 15) << 12 | 0xfff),
+                    0xf0..=0xf4 => ((b & 7) << 18, (b & 7) << 18 | 0x3ffff),
+                    _ => (0, u64::MAX), // not valid UTF-8
+                };
+                if lo <= to && from <= hi { add(b) }
+            }
+        }
+        if let Some(i) = self.classes.iter().position(|c| c.starts == starts) { return Some(i as u8) }
+        if self.classes.len() == MAX_CLASSES { return None }
+        let mut c = Class { starts, low: [0; 16], high: [0; 16] };
+        for b in (0..256usize).filter(|b| starts[b / 64] >> (b % 64) & 1 == 1) {
+            let half = if b < 128 { &mut c.low } else { &mut c.high };
+            half[b & 15] |= 1 << (b >> 4 & 7);
+        }
+        self.classes.push(c);
+        Some(self.classes.len() as u8 - 1)
+    }
+
+    fn walk(&mut self, id: u64, depth: u64) {
+        if self.left == 0 || depth > regex_PAT_DEPTH { return self.end_run() }
+        self.left -= 1;
+        let p = self.p;
+        match &p.parts[id as usize] {
+            regex_Part::Nothing | regex_Part::AtStart | regex_Part::AtEnd | regex_Part::LineStart { .. }
+            | regex_Part::LineEnd { .. } | regex_Part::WordBound { .. } | regex_Part::Not { .. } => {}
+            regex_Part::Sym { set } => match self.class(*set) {
+                Some(c) => self.push(Part::One(c)),
+                None => self.end_run(),
+            },
+            regex_Part::Series { kids } => kids.iter().for_each(|&k| self.walk(k, depth + 1)),
+            regex_Part::Capture { body, .. } => self.walk(*body, depth + 1),
+            regex_Part::Repeat { body, min, max, .. } => {
+                let class = match &p.parts[*body as usize] {
+                    regex_Part::Sym { set } => self.class(*set),
+                    _ => None,
+                };
+                for _ in 0..*min {
+                    if self.left == 0 { return self.end_run() }
+                    self.walk(*body, depth + 1);
+                }
+                match class {
+                    _ if max == min => {}
+                    Some(c) if *max == *min + 1 => self.push(Part::Maybe(c)),
+                    Some(c) => self.push(Part::Any(c)),
+                    None => self.end_run(),
+                }
+            }
+            _ => self.end_run(),
+        }
+    }
+}
+
+/// Rows hold one bit for each character. Row[0] is the last word of the row before.
+pub struct Scan<'a> {
+    stream: &'a Stream,
+    data: &'a [u8],
+    most: usize,
+    /// The next byte to read, and the number of lines picked.
+    next: usize,
+    hits: u64,
+    class: Vec<Vec<u64>>,
+    ends: Vec<Vec<u64>>,
+    at: Vec<u64>,
+    to: Vec<u64>,
+    carry: [u64; MAX_STEPS],
+    /// The byte where each word of a row starts, the word of `at` to look at next, and where it ends.
+    base: Vec<usize>,
+    place: usize,
+    end: usize,
+    /// Characters read but not yet in a row: their classes, how many, and the byte where they start.
+    rest: [u64; MAX_CLASSES],
+    count: u32,
+    rest_base: usize,
+}
+
+/// The bits `n` places up, with those that come from the word before. `n` is 1 to 63.
+#[inline(always)]
+fn up(w: &[u64], n: u32) -> u64 { w[1].wrapping_shl(n) | w[0].wrapping_shr(64 - n) }
+
+impl Scan<'_> {
+    /// A place in the next line, from `from` on, that may match; or the end of the data.
+    #[inline(never)]
+    pub fn line(&mut self, from: u64) -> u64 {
+        loop {
+            while self.place < self.end {
+                let found = &mut self.at[self.place];
+                if *found == 0 {
+                    self.place += 1;
+                    continue;
+                }
+                let n = found.trailing_zeros();
+                *found &= *found - 1;
+                let at = self.byte_of(self.base[self.place], n) as u64;
+                if at >= from {
+                    self.hits += 1;
+                    return at;
+                }
+            }
+            if self.next >= self.data.len() && self.count == 0 { return self.data.len() as u64 }
+            let n = self.read();
+            self.follow(n);
+            (self.place, self.end) = (1, n + 1);
+        }
+    }
+
+    /// Whether so many lines are picked that it's faster to run the regex engine on all of them.
+    pub fn useless(&self) -> bool { self.hits >= 64 && self.next < self.hits as usize * 80 }
+
+    /// The byte where the character `n` after the one at `base` starts.
+    fn byte_of(&self, base: usize, n: u32) -> usize {
+        let mut starts = self.data[base..].iter().enumerate().filter(|(_, b)| **b & 0xc0 != 0x80);
+        starts.nth(n as usize).map_or(self.data.len(), |(i, _)| base + i)
+    }
+
+    /// Fills the class rows. Returns the number of words in them.
+    #[inline(never)]
+    fn read(&mut self) -> usize {
+        let mut n = 0;
+        let mut padded = [b'\n'; 64];
+        while n < self.most && self.next < self.data.len() {
+            let at = self.next;
+            self.next += 64;
+            let block: &[u8; 64] = match self.data.get(at..at + 64) {
+                Some(d) => d.try_into().unwrap(),
+                None => {
+                    padded[..self.data.len() - at].copy_from_slice(&self.data[at..]);
+                    &padded
+                }
+            };
+            let mut class = [0u64; MAX_CLASSES];
+            let inner = classify(block, &self.stream.classes, &mut class);
+            if inner == 0 && self.count == 0 {
+                n += 1;
+                self.base[n] = at;
+                for (row, c) in self.class.iter_mut().zip(&class) { row[n] = *c }
+                self.rest_base = at + 64;
+                continue;
+            }
+            // Keep one bit for each character.
+            let first = !inner;
+            let (have, new) = (self.count, first.count_ones());
+            if inner != 0 {
+                for c in &mut class[..self.stream.classes.len()] { *c = squeeze(*c, first) }
+            }
+            if have + new < 64 {
+                for (rest, c) in self.rest.iter_mut().zip(&class) { *rest |= c << have }
+                self.count += new;
+                continue;
+            }
+            n += 1;
+            self.base[n] = self.rest_base;
+            let used = 64 - have;
+            for ((row, rest), c) in self.class.iter_mut().zip(&mut self.rest).zip(&class) {
+                row[n] = *rest | c << have;
+                *rest = if used == 64 { 0 } else { c >> used };
+            }
+            self.count = have + new - 64;
+            self.rest_base = if self.count == 0 { at + 64 } else { at + nth_bit(first, used) as usize };
+        }
+        if n < self.most && self.count > 0 {
+            n += 1;
+            self.base[n] = self.rest_base;
+            for (row, rest) in self.class.iter_mut().zip(&mut self.rest) { row[n] = std::mem::take(rest) }
+            self.count = 0;
+        }
+        n
+    }
+
+    /// Follows the pattern through `n` words, one step at a time. A bit in `at` means that the
+    /// steps so far can match up to there; after the last step, that a match ends with this character.
+    #[inline(never)]
+    fn follow(&mut self, n: usize) {
+        for (word, ends) in self.stream.words.iter().zip(&mut self.ends) {
+            for (k, &c) in word.iter().rev().enumerate() {
+                let class = &self.class[c as usize][..=n];
+                if k == 0 {
+                    ends[1..=n].copy_from_slice(&class[1..]);
+                } else {
+                    for (e, c) in ends[1..=n].iter_mut().zip(class.windows(2)) { *e &= up(c, k as u32) }
+                }
+            }
+        }
+        let last = self.stream.steps.len() - 1;
+        for (i, (step, carry)) in self.stream.steps.iter().zip(&mut self.carry).enumerate() {
+            match *step {
+                Step::Word(w, len) => {
+                    let ends = &self.ends[w as usize][..=n];
+                    self.at[0] = *carry;
+                    *carry = self.at[n];
+                    let rows = self.to[1..=n].iter_mut().zip(self.at[..=n].windows(2)).zip(ends.windows(2));
+                    match (i == 0, i == last) {
+                        (true, true) => rows.for_each(|((to, _), e)| *to = e[1]),
+                        (true, false) => rows.for_each(|((to, _), e)| *to = up(e, 1)),
+                        (false, false) => rows.for_each(|((to, at), e)| *to = up(at, len as u32) & up(e, 1)),
+                        (false, true) if len == 1 => rows.for_each(|((to, at), e)| *to = at[1] & e[1]),
+                        (false, true) => rows.for_each(|((to, at), e)| *to = up(at, len as u32 - 1) & e[1]),
+                    }
+                    std::mem::swap(&mut self.at, &mut self.to);
+                }
+                Step::Any(c) => {
+                    let mut add = *carry != 0;
+                    for (at, &run) in self.at[1..=n].iter_mut().zip(&self.class[c as usize][1..=n]) {
+                        let (a, x) = (*at & run).overflowing_add(run);
+                        let (a, y) = a.overflowing_add(add as u64);
+                        add = x | y;
+                        *at |= a ^ run;
+                    }
+                    *carry = add as u64;
+                }
+                Step::Maybe(c) => {
+                    let mut before = *carry;
+                    for (at, &class) in self.at[1..=n].iter_mut().zip(&self.class[c as usize][1..=n]) {
+                        let one = *at & class;
+                        *at |= one << 1 | before >> 63;
+                        before = one;
+                    }
+                    *carry = before;
+                }
+            }
+        }
+        for row in self.class.iter_mut().chain(&mut self.ends) { row[0] = row[n] }
+    }
+}
+
+/// The bits of `x` where `keep` is set, next to each other.
+#[inline(always)]
+fn squeeze(x: u64, keep: u64) -> u64 {
+    #[cfg(target_feature = "bmi2")]
+    return unsafe { std::arch::x86_64::_pext_u64(x, keep) };
+    #[allow(unreachable_code)]
+    {
+        let (mut out, mut n, mut k) = (0, 0, keep);
+        while k != 0 {
+            out |= (x >> k.trailing_zeros() & 1) << n;
+            n += 1;
+            k &= k - 1;
+        }
+        out
+    }
+}
+
+/// The place of set bit number `n`.
+#[inline(always)]
+fn nth_bit(mut x: u64, n: u32) -> u32 {
+    #[cfg(target_feature = "bmi2")]
+    return unsafe { std::arch::x86_64::_pdep_u64(1 << n, x) }.trailing_zeros();
+    #[allow(unreachable_code)]
+    {
+        for _ in 0..n { x &= x - 1 }
+        x.trailing_zeros()
+    }
+}
+
+/// Sets a bit in `out` for every byte that can start a character of each class. Returns the
+/// bytes that are not the first of their character.
+#[inline(always)]
+fn classify(d: &[u8; 64], classes: &[Class], out: &mut [u64; MAX_CLASSES]) -> u64 {
+    #[cfg(target_feature = "avx2")]
+    unsafe {
+        use std::arch::x86_64::*;
+        let table = |t: &[u8; 16]| _mm256_broadcastsi128_si256(_mm_loadu_si128(t.as_ptr().cast()));
+        let bit = table(&[1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128]);
+        let mut inner = 0;
+        for half in 0..2 {
+            let v = _mm256_loadu_si256(d.as_ptr().add(half * 32).cast());
+            let flipped = _mm256_xor_si256(v, _mm256_set1_epi8(-128));
+            let bit = _mm256_shuffle_epi8(bit, _mm256_and_si256(_mm256_srli_epi16::<4>(v), _mm256_set1_epi8(15)));
+            for (c, out) in classes.iter().zip(&mut *out) {
+                // `pshufb` gives 0 where the top bit is set, so each table answers for its own half.
+                let has = _mm256_or_si256(_mm256_shuffle_epi8(table(&c.low), v), _mm256_shuffle_epi8(table(&c.high), flipped));
+                let m = _mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_and_si256(has, bit), bit)) as u32;
+                *out |= (m as u64) << (half * 32);
+            }
+            let m = _mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_set1_epi8(-64), v)) as u32;
+            inner |= (m as u64) << (half * 32);
+        }
+        return inner;
+    }
+    #[allow(unreachable_code)]
+    {
+        let mut inner = 0;
+        for (i, &b) in d.iter().enumerate() {
+            for (c, out) in classes.iter().zip(&mut *out) {
+                *out |= (c.starts[b as usize / 64] >> (b % 64) & 1) << i;
+            }
+            inner |= ((b & 0xc0 == 0x80) as u64) << i;
+        }
+        inner
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,5 +659,86 @@ mod tests {
             }
         }
         assert!(tables > 2000 && found > 500, "{tables} {found}");
+    }
+
+    /// Every line that the regex engine matches must be picked, wherever it is in a group of 64
+    /// characters or in a row of groups.
+    #[test]
+    fn picks_every_matching_line() {
+        let mut seed = 99u64;
+        let mut next = |n: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as usize % n
+        };
+        let classes = [r"\w", r"\s", r"\d", r"[^a]", "[a-c1]", "[а-я]", "a", "b", " ", "я", ".", r"\S", r"\W", "[é😀]"];
+        let counts = ["", "", "", "+", "+", "*", "?", "?", "{2,3}", "{2}", "{5}", "{3,}", "{1,3}", "{40}", "{64}", "{70}"];
+        let texts = ["ab1 ", "abc ", "я1a ", "é😀a ", "a "];
+        let (mut streams, mut lines, mut matches, mut skipped) = (0, 0, 0, 0);
+        for round in 0..6000 {
+            let part = |next: &mut dyn FnMut(usize) -> usize| format!("{}{}", classes[next(classes.len())], counts[next(counts.len())]);
+            let pattern: String = (0..1 + next(6)).map(|_| part(&mut next)).collect();
+            let Ok(parsed) = bgrep_parse_engine(&pattern, false) else { panic!("{pattern}") };
+            let Some(stream) = Stream::new(&parsed, true) else { continue };
+            streams += 1;
+            let options = regex_CompileOptions { unicode: true, ucp: false, word: false, budget: regex_BudgetMode::Runtime, longest: false, dialect: regex_Dialect::Default };
+            let Ok(engine) = regex_Matcher_from_parsed(&parsed, options) else { panic!("{pattern}") };
+            let letters: Vec<char> = texts[next(texts.len())].chars().collect();
+            let mut data = String::new();
+            let size = if round % 20 == 0 { 40_000 } else { next(1500) };
+            while data.len() < size {
+                for _ in 0..next(12) {
+                    let c = letters[next(letters.len())];
+                    let n = [1, 1, 2, 3, 5, 40, 64, 130][next(8)];
+                    data.extend(std::iter::repeat_n(c, n));
+                }
+                data.push('\n');
+            }
+            let mut data = data.into_bytes();
+            if round % 5 == 0 && !data.is_empty() {
+                for _ in 0..5 { let at = next(data.len()); data[at] = [0xff, 0xd0, 0x80, 0xe2][next(4)] }
+            }
+            let mut scan = stream.scan(&data);
+            let mut at = 0;
+            let mut pick = scan.line(0) as usize;
+            for line in data.split_inclusive(|b| *b == b'\n') {
+                let end = at + line.len();
+                let text = line.strip_suffix(b"\n").unwrap_or(line);
+                let is_match = regex_is_match_bytes(&engine, text);
+                let picked = pick < end;
+                assert!(!is_match || picked, "{pattern} doesn't pick {:?} at {at}", String::from_utf8_lossy(text));
+                lines += 1;
+                matches += is_match as usize;
+                skipped += !picked as usize;
+                if picked {
+                    assert!(pick >= at);
+                    pick = scan.line(end as u64) as usize;
+                }
+                at = end;
+            }
+        }
+        assert!(streams > 1500 && matches > 2000 && skipped > 2000, "{streams} {lines} {matches} {skipped}");
+        println!("{streams} patterns, {lines} lines, {matches} matches, {skipped} skipped");
+    }
+
+    /// A match at every distance from the borders between groups and rows, after text of
+    /// one and of two bytes for each character.
+    #[test]
+    fn picks_a_match_at_every_place() {
+        let cases = [
+            (r"a{2}b?c", "aabc"), (r"a{2}b?c", "aac"), (r"a[bc]?d?a{2}", "abdaa"), (r"a\d+b{2}", "a123456bb"),
+            (r"\w{3}\s+\w{3}", "abc   déf"), (r"a[日月]{2}b", "a日月b"), (r"a—?b—?c", "a—b—c"), (r"[a-f]{40}x", "abcdefabcdabcdefabcdabcdefabcdabcdefabcdx"),
+            (r"a😀+b?a{2}", "a😀😀😀baa"), (r"a\d*b\d*c", "a12b34c"), (r"a\d*b\d*c", "abc"),
+        ];
+        for (pattern, text) in cases {
+            let Ok(parsed) = bgrep_parse_engine(pattern, false) else { panic!("{pattern}") };
+            let stream = Stream::new(&parsed, true).unwrap();
+            for fill in ["-", "ж"] {
+                for n in 0..500 {
+                    let data = format!("{}{text}-\n-", fill.repeat(n));
+                    let at = stream.scan(data.as_bytes()).line(0) as usize;
+                    assert!(at < data.len() - 2, "{pattern} after {n} times {fill}");
+                }
+            }
+        }
     }
 }

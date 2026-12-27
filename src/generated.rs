@@ -4622,6 +4622,14 @@ None
 } else {
 None
 };
+matcher.stream = if fold {
+crate::faster::Stream::new(&bgrep_parse_engine(&(*text), no_unicode)?, !((*opts).multiline) && !((*opts).null_data) && !(mixed_or_multi))
+} else {
+crate::faster::Stream::new(&parsed, !((*opts).multiline) && !((*opts).null_data) && !(mixed_or_multi))
+};
+if let Some(am) = &mut ascii_matcher {
+am.stream = (matcher.stream).clone();
+};
 Ok(bgrep_Engine::Regex { matcher: matcher, ascii_matcher: ascii_matcher, anchor: anchor, lit_anchor: lit_anchor, hints: hints, hint_plan: hint_plan, req_lits: req_lits, req_fold: req_fold, hint_fold: hint_fold, slice: slice, fold: fold, has_lazy: has_lazy, whole_buf_ok: whole_buf_ok, non_ascii_req: non_ascii_req, dot_pair: dot_pair, class_pair: class_pair, anchored_matcher: anchored_matcher, anchored_skip: anchored_skip, suffix_check: suffix_check, alt_req_plan: alt_req_plan, min_one: min_one })
 }
 pub fn bgrep_pattern_routes_to_pcre(mut pat: &str, mut engine: bgrep_RegexEngine) -> bool {
@@ -27597,6 +27605,21 @@ if bgrep_budget_spent(limit) {
 return;
 };
 let mut at: u64 = 0u64;
+if let Some(st) = &(*m).stream {
+let mut scan = st.scan(data);
+while !(scan.useless()) {
+let mut p: u64 = scan.line(at);
+if (p >= (data.len() as u64)) {
+return;
+};
+let mut start: u64 = bgrep_line_begin(data, p);
+let mut end: u64 = std_bytes_find_byte(data, p, (data.len() as u64), bgrep_NL);
+if (S::on_regex_line(&mut (*sink), data, start, end, &(*m), &(*ascii_m), &(*anchor), flags, limit) || (end >= (data.len() as u64))) {
+return;
+};
+at = (end + 1u64);
+};
+};
 while (at < (data.len() as u64)) {
 let mut end: u64 = std_bytes_find_byte(data, at, (data.len() as u64), bgrep_NL);
 if S::on_regex_line(&mut (*sink), data, at, end, &(*m), &(*ascii_m), &(*anchor), flags, limit) {
@@ -27787,6 +27810,21 @@ return;
 };
 let mut direct: bool = (!(flags.spans) && matches!(&(*anchor), None));
 let mut cursor: u64 = 0u64;
+if let Some(st) = &(*m).stream {
+let mut scan = st.scan(data);
+while !(scan.useless()) {
+let mut p: u64 = scan.line(cursor);
+if (p >= (data.len() as u64)) {
+return;
+};
+let mut start: u64 = bgrep_line_begin(data, p);
+let mut end: u64 = std_bytes_find_byte(data, p, (data.len() as u64), bgrep_NL);
+if (S::on_regex_line(&mut (*sink), data, start, end, &(*m), &(*ascii_m), &(*anchor), flags, limit) || (end >= (data.len() as u64))) {
+return;
+};
+cursor = (end + 1u64);
+};
+};
 while (cursor < (data.len() as u64)) {
 match regex_find_bytes(&(*m), &data[cursor as usize..(data.len() as u64) as usize]) {
 None => {
@@ -42890,7 +42928,7 @@ Some(cand)
 
 // ---- pkg/regex/match.blood
 #[derive(Clone, Debug, PartialEq)]
-pub struct regex_Matcher { pub stride: u64, pub next: Vec<u16>, pub accepts: Vec<u64>, pub inv: Vec<u64>, pub alphabet: regex_Alphabet, pub anchored: bool, pub fwd: regex_Dfa, pub un: regex_Dfa, pub fast: bool, pub skip: regex_SkipKind, pub lead: regex_LeadSkip, pub inner: regex_InnerSkip, pub wide: Option<regex_AhoCorasick>, pub prefilter: regex_Prefilter, pub word_mask: u64, pub word_start: u64, pub prog: regex_PikeProg, pub use_pike: bool, pub wrap_word: bool, pub ill_prev_word: bool, pub word_uni: bool, pub has_uni_nwb: bool, pub single_lead: regex_SingleLead, pub longest: bool, pub eof_anchor: regex_EofAnchor }
+pub struct regex_Matcher { pub stream: Option<Box<crate::faster::Stream>>, pub stride: u64, pub next: Vec<u16>, pub accepts: Vec<u64>, pub inv: Vec<u64>, pub alphabet: regex_Alphabet, pub anchored: bool, pub fwd: regex_Dfa, pub un: regex_Dfa, pub fast: bool, pub skip: regex_SkipKind, pub lead: regex_LeadSkip, pub inner: regex_InnerSkip, pub wide: Option<regex_AhoCorasick>, pub prefilter: regex_Prefilter, pub word_mask: u64, pub word_start: u64, pub prog: regex_PikeProg, pub use_pike: bool, pub wrap_word: bool, pub ill_prev_word: bool, pub word_uni: bool, pub has_uni_nwb: bool, pub single_lead: regex_SingleLead, pub longest: bool, pub eof_anchor: regex_EofAnchor }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum regex_SkipKind { None, Byte { b: u8 }, Byte2 { a: u8, b: u8 }, Byte3 { a: u8, b: u8, c: u8 }, Fold2 { a: u8, b: u8 }, Fold3 { a: u8, b: u8, c: u8 }, Range { lo: u8, span: u8 } }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43184,7 +43222,7 @@ return Ok(regex_pike_only_matcher(count, alphabet, (*parsed).anchored, prefilter
 return Err(Fail::regex_Refused(regex_Refused { from: 0u64, to: tlen, why: Str::const_new("the pattern's assertions do not settle") }));
 };
 if (blow || full) && !(lazy_dfa) && prog.teddy_full && matches!(&prog.teddy, Some(..)) {
-return Ok(regex_Matcher { stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: alphabet, anchored: false, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: false, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: None, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: false, wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent });
+return Ok(regex_Matcher { stream: None, stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: alphabet, anchored: false, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: false, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: None, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: false, wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent });
 };
 if (blow || full) && (lazy_dfa || matches!(&budget, regex_BudgetMode::Runtime)) {
 return Ok(regex_pike_only_matcher(count, alphabet, (*parsed).anchored, prefilter, None, word_mask, prog, wrap_word, ill_prev_word, word_uni));
@@ -43277,7 +43315,7 @@ regex_SingleLead::None
 if lazy_dfa && matches!(&prog.run, None) {
 regex_pike_init_accel(&mut prog, &alphabet);
 };
-Ok(regex_Matcher { stride: m.stride, next: m.next, accepts: m.accepts, inv: m.inv, alphabet: alphabet, anchored: (*parsed).anchored, fwd: fwd, un: un, fast: fast, skip: skip, lead: lead, inner: inner, wide: None, prefilter: prefilter, word_mask: word_mask, word_start: word_start, prog: prog, use_pike: lazy_dfa, wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: non_ascii_pike, single_lead: single_lead, longest: non_ascii_pike, eof_anchor: eof_anchor })
+Ok(regex_Matcher { stream: None, stride: m.stride, next: m.next, accepts: m.accepts, inv: m.inv, alphabet: alphabet, anchored: (*parsed).anchored, fwd: fwd, un: un, fast: fast, skip: skip, lead: lead, inner: inner, wide: None, prefilter: prefilter, word_mask: word_mask, word_start: word_start, prog: prog, use_pike: lazy_dfa, wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: non_ascii_pike, single_lead: single_lead, longest: non_ascii_pike, eof_anchor: eof_anchor })
 }
 pub fn regex_byte_matcher(mut parsed: &regex_Parsed, mut extra_wb: u64, mut wide_wb: u64, mut prefilter: regex_Prefilter, mut inner: regex_InnerSkip, mut cap: u64, mut wide: Option<regex_AhoCorasick>) -> Result<regex_Matcher, Fail> {
 let mut atoms: Vec<regex_Set> = rt::buf_new::<regex_Set>();
@@ -43305,7 +43343,7 @@ let mut word_uni: bool = ((edge_wb != regex_WB_NONE) && regex_wb_unicode(&rt::bu
 let mut wrap_uni: bool = (wrap_word && word_uni);
 let mut prog: regex_PikeProg = regex_pike_compile_raw_prog(&(*parsed), wrap_word, wrap_uni, inner, cap)?;
 let mut direct: bool = matches!(&prog.run, Some(..));
-Ok(regex_Matcher { stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: regex_pat_alphabet_mode(&pieces, (*parsed).raw_ill), anchored: (*parsed).anchored, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: direct, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: wide, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: !(direct), wrap_word: wrap_word, ill_prev_word: wrap_uni, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent })
+Ok(regex_Matcher { stream: None, stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: regex_pat_alphabet_mode(&pieces, (*parsed).raw_ill), anchored: (*parsed).anchored, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: direct, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: wide, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: !(direct), wrap_word: wrap_word, ill_prev_word: wrap_uni, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent })
 }
 pub fn regex_match_flat(mut m: &regex_Matcher, mut classes: u64, fast: &mut bool) -> regex_Dfa {
 let mut eof: u64 = (classes - 1u64);
@@ -43456,7 +43494,7 @@ if !(direct) {
 regex_pike_init_accel(&mut prog, &alphabet);
 };
 let mut fast: bool = ((direct && ((alphabet.pages.len() as u64) == 0u64)) && ((alphabet.cells.len() as u64) == 1u64));
-regex_Matcher { stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: alphabet, anchored: anchored, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: fast, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: wide, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: !(direct), wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent }
+regex_Matcher { stream: None, stride: count, next: rt::buf_new::<u16>(), accepts: rt::buf_new::<u64>(), inv: rt::buf_new::<u64>(), alphabet: alphabet, anchored: anchored, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: fast, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: wide, prefilter: prefilter, word_mask: word_mask, word_start: 1u64, prog: prog, use_pike: !(direct), wrap_word: wrap_word, ill_prev_word: ill_prev_word, word_uni: word_uni, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent }
 }
 #[inline]
 pub fn regex_has_match_dfa(mut m: &regex_Matcher) -> bool {
@@ -43727,7 +43765,7 @@ let mut w: u64 = (st >> 6u64);
 { let a8_2 = (rt::buf_get(&inv, w) | (1_u64 << (st & 63u64))); rt::buf_set(&mut inv, w, a8_2) };
 };
 };
-regex_Matcher { stride: eof, next: next, accepts: accepts, inv: inv, alphabet: regex_Alphabet { ascii: [0_u8; (128u64) as usize], pages: rt::buf_new::<u16>(), cells: rt::buf_new::<u8>(), raw_ill: false }, anchored: false, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: false, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: None, prefilter: regex_Prefilter::None, word_mask: 0u64, word_start: 1u64, prog: regex_empty_pike_prog(), use_pike: false, wrap_word: false, ill_prev_word: false, word_uni: false, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent }
+regex_Matcher { stream: None, stride: eof, next: next, accepts: accepts, inv: inv, alphabet: regex_Alphabet { ascii: [0_u8; (128u64) as usize], pages: rt::buf_new::<u16>(), cells: rt::buf_new::<u8>(), raw_ill: false }, anchored: false, fwd: regex_match_no_dfa(), un: regex_match_no_dfa(), fast: false, skip: regex_SkipKind::None, lead: regex_LeadSkip::None, inner: regex_InnerSkip::None, wide: None, prefilter: regex_Prefilter::None, word_mask: 0u64, word_start: 1u64, prog: regex_empty_pike_prog(), use_pike: false, wrap_word: false, ill_prev_word: false, word_uni: false, has_uni_nwb: false, single_lead: regex_SingleLead::None, longest: false, eof_anchor: regex_EofAnchor::Absent }
 }
 pub const regex_PAT_SETTLE: u64 = (4u64 * regex_PAT_DEPTH);
 pub fn regex_node_accepts(mut n: &regex_Nfa, inv_out: &mut Vec<u8>, settled: &mut bool) -> Vec<u64> {

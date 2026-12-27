@@ -1,11 +1,11 @@
 """Run ripgrep's own benchmark suite, unmodified, on every program here.
 
 The 25 searches come from benchsuite/benchsuite in ripgrep's source: only the commands that start `rg`
-are used, and `rg` is replaced by each program in turn. Everything runs alternately.
+are used, and `rg` is replaced by each program in turn. The order is random in every round.
 
 usage: suite.py [RUNS] [NAME PATTERN]    EXTRA="name=/path/to/program ..." adds programs
 """
-import hashlib, importlib.machinery, importlib.util, json, os, re, statistics, subprocess, sys, time
+import hashlib, importlib.machinery, importlib.util, json, os, random, re, statistics, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -66,8 +66,7 @@ def main():
             different = [t for t in TOOLS if results[t] != results['ripgrep']]
             times = {t: [] for t in TOOLS}
             for i in range(RUNS):
-                order = list(TOOLS)
-                for tool in order[i % len(order):] + order[:i % len(order)]:
+                for tool in random.sample(list(TOOLS), len(TOOLS)):
                     start = time.perf_counter()
                     subprocess.run([TOOLS[tool]] + command.cmd[1:], stdout=subprocess.DEVNULL, **kwargs)
                     times[tool].append((time.perf_counter() - start) * 1e3)

@@ -7,93 +7,93 @@ const RESULTS = {
   {
    "group": "256 MB log, all threads",
    "name": "count a word",
-   "bgrep": 14.18,
-   "kgrep": 13.4,
-   "ripgrep": 20.27
+   "bgrep": 14.27,
+   "kgrep": 12.71,
+   "ripgrep": 19.62
   },
   {
    "group": "256 MB log, all threads",
    "name": "count a regex",
-   "bgrep": 45.48,
-   "kgrep": 40.38,
-   "ripgrep": 117.8
+   "bgrep": 47.3,
+   "kgrep": 42.39,
+   "ripgrep": 114.46
   },
   {
    "group": "256 MB log, all threads",
    "name": "count, ignore case",
-   "bgrep": 14.78,
-   "kgrep": 13.31,
-   "ripgrep": 51.75
+   "bgrep": 15.17,
+   "kgrep": 13.35,
+   "ripgrep": 63.01
   },
   {
    "group": "256 MB log, all threads",
    "name": "count any of 4 words",
-   "bgrep": 38.34,
-   "kgrep": 35.54,
-   "ripgrep": 177.18
+   "bgrep": 36.77,
+   "kgrep": 33.85,
+   "ripgrep": 157.91
   },
   {
    "group": "256 MB log, all threads",
    "name": "print matching lines",
-   "bgrep": 28.89,
-   "kgrep": 26.9,
-   "ripgrep": 34.82
+   "bgrep": 27.86,
+   "kgrep": 25.79,
+   "ripgrep": 34.33
   },
   {
    "group": "256 MB log, one thread",
    "name": "count a word",
-   "bgrep": 19.03,
-   "kgrep": 18.12,
-   "ripgrep": 19.79
+   "bgrep": 19.04,
+   "kgrep": 17.04,
+   "ripgrep": 20.23
   },
   {
    "group": "256 MB log, one thread",
    "name": "count a regex",
-   "bgrep": 133.76,
-   "kgrep": 123.45,
-   "ripgrep": 119.06
+   "bgrep": 130.92,
+   "kgrep": 119.95,
+   "ripgrep": 118.58
   },
   {
    "group": "256 MB log, one thread",
    "name": "print matching lines",
-   "bgrep": 26.16,
-   "kgrep": 25.79,
-   "ripgrep": 36.11
+   "bgrep": 24.96,
+   "kgrep": 26.34,
+   "ripgrep": 33.24
   },
   {
    "group": "Source tree, 8,000 files",
    "name": "all threads",
-   "bgrep": 10.29,
-   "kgrep": 9.53,
-   "ripgrep": 20.02
+   "bgrep": 10.1,
+   "kgrep": 9.18,
+   "ripgrep": 20.72
   },
   {
    "group": "Source tree, 8,000 files",
    "name": "one thread",
-   "bgrep": 58.9,
-   "kgrep": 60.95,
-   "ripgrep": 90.7
+   "bgrep": 53.64,
+   "kgrep": 56.05,
+   "ripgrep": 84.35
   },
   {
    "group": "Source tree, 8,000 files",
    "name": "sorted by path",
-   "bgrep": 21.49,
-   "kgrep": 18.09,
-   "ripgrep": 91.2
+   "bgrep": 23.01,
+   "kgrep": 18.33,
+   "ripgrep": 85.1
   },
   {
    "group": "Other",
    "name": "search inside gzip",
-   "bgrep": 81.29,
-   "kgrep": 82.78,
-   "ripgrep": 186.95
+   "bgrep": 79.26,
+   "kgrep": 78.68,
+   "ripgrep": 176.91
   },
   {
    "group": "Other",
    "name": "startup (empty input)",
-   "bgrep": 0.85,
-   "kgrep": 0.79,
-   "ripgrep": 1.8
+   "bgrep": 0.72,
+   "kgrep": 0.68,
+   "ripgrep": 1.52
   }
  ]
 };

@@ -70,6 +70,10 @@ These searches are not in bgrep. They are in `src/faster.rs`, and `make plain` b
   four bytes of each. bgrep compares two, or searches for each word in turn. (`bgrep_drive_alternation_plan`,
   `bgrep_alt_next_dispatch`, `bgrep_drive_literals_uni_fold_view`)
 
+- A pattern made of character classes, such as `\w{5}\s+\w{5}`, first goes through a filter that follows 64 characters at
+  a time and picks the lines that may match. bgrep runs its regex engine over all the text, one byte at a time.
+  (`bgrep_drive_regex_all`, `bgrep_drive_regex_whole_buf`)
+
 ## Left out
 
 - macOS, Windows, ARM and WebAssembly code. This port runs on Linux x86-64 only.
