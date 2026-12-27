@@ -56,6 +56,32 @@ pub fn run_crew<T: Send>(size: u64, work: impl Fn(&Crew) -> T + Sync) -> std_Vec
     std_Vec { items: results.into_inner().unwrap() }
 }
 
+type Job = Box<dyn FnOnce() + Send>;
+/// Threads that were started early and wait for a crew.
+static HELPERS: std::sync::Mutex<Vec<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(Vec::new());
+const EARLY_HELPERS: u64 = 6;
+
+/// Starts a few threads while the main thread still reads settings and ignore files for a folder. Starting
+/// one takes about 0.1 ms, a large part of the time that a small project needs.
+pub fn start_helpers(workers: u64) {
+    if ON && workers > 1 { helper(1, workers.min(1 + EARLY_HELPERS)) }
+}
+/// Helper `i` of `1..n` starts numbers `2i` and `2i + 1`, so the main thread only starts one.
+fn helper(i: u64, n: u64) {
+    if i >= n { return }
+    // Without a helper the search still works, so a failure to start one is fine.
+    let _ = std::thread::Builder::new().spawn(move || {
+        helper(2 * i, n);
+        helper(2 * i + 1, n);
+        own_files(None);
+        // Has the memory for reading files ready.
+        drop(std::hint::black_box(vec![1u8; bgrep_READ_BLOCK as usize]));
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        HELPERS.lock().unwrap().push(tx);
+        if let Ok(job) = rx.recv() { job() }
+    });
+}
+
 /// A directory or a few files take about 15 microseconds, starting a thread five to ten times that.
 const WORK_PER_THREAD: u64 = 16;
 const SHORT: std::time::Duration = std::time::Duration::from_micros(1000);
@@ -69,21 +95,29 @@ impl Crew {
     pub fn grow(&self, live: &std_sync_Atomic<u64>, idle: &std_sync_Atomic<u32>) {
         let started = self.started.load(Relaxed);
         if started >= self.size || std_sync_Atomic_load(live, std_sync_Ordering::Relaxed) <= started { return }
-        let enough = std_sync_Atomic_load(live, std_sync_Ordering::Relaxed) >= started * WORK_PER_THREAD;
+        let helper = HELPERS.lock().unwrap().pop();
+        let enough = helper.is_some() || std_sync_Atomic_load(live, std_sync_Ordering::Relaxed) >= started * WORK_PER_THREAD;
         if !enough && !self.hurry.load(Relaxed) && self.since.elapsed() < SHORT { return }
-        if self.started.compare_exchange(started, started + 1, Relaxed, Relaxed).is_err() { return }
+        if self.started.compare_exchange(started, started + 1, Relaxed, Relaxed).is_err() {
+            HELPERS.lock().unwrap().extend(helper);
+            return
+        }
         *self.running.0.lock().unwrap() += 1;
         // SAFETY: `run_crew` returns only after this thread is done with both.
         let (crew, idle) = unsafe { (&*(self as *const Crew), &*(idle as *const std_sync_Atomic<u32>)) };
-        std::thread::spawn(move || {
-            own_files(None);
+        let work = move |early: bool| {
+            if !early { own_files(None) }
             std_sync_Atomic_fetch_sub(idle, 1, std_sync_Ordering::AcqRel);
             (crew.work)(crew);
             // Notify while holding the lock: `crew` is gone as soon as `run_crew` sees zero.
             let mut n = crew.running.0.lock().unwrap();
             *n -= 1;
             if *n == 0 { crew.running.1.notify_one() }
-        });
+        };
+        match helper {
+            Some(h) => { let _ = h.send(Box::new(move || work(true))); }
+            None => { std::thread::spawn(move || work(false)); }
+        }
     }
 }
 

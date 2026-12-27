@@ -14613,6 +14613,7 @@ if (root_kind == 0x4000_u16) {
 if !(bgrep_Options_is_sorted(&opts)) && (workers > 1u64) && (std_Vec_len(&opts.roots) > 1u64) {
 { let a4_1 = (root).clone(); std_Vec_push(&mut pending_dirs, a4_1) };
 } else {
+if !(bgrep_Options_is_sorted(&opts)) { crate::faster::start_helpers(workers) };
 let mut wo: walk_Options = bgrep_walk_opts(&std_Vec { items: vec![bgrep_path_lossy(std_bytes_Bytes_view_of(&root))] }, &opts, bgrep_gitignore_policy(&opts));
 let mut dir_out: bgrep_ParDirOutcome = bgrep_par_search_dir_cached(std_bytes_Bytes_view_of(&root), prefix_mode, &wo.global_ignore, &wo.excludes.items[..], &opts, &e, color, workers, sink_mode, frag_bytes, &mut totals, &mut sink, &mut ctx)?;
 if dir_out.had_error {
