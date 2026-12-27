@@ -3,7 +3,7 @@
 usage: bench.py [RUNS]    writes docs/results.js, which the web page reads
 """
 import datetime, gzip, hashlib, json, os, platform, random, statistics, subprocess, sys, time
-import fresh
+import fresh, memory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -98,6 +98,10 @@ def main():
         rows.append({'group': group, 'name': name, **ms})
         print(f"| {group}: {name} | {ms['bgrep']:.1f} | {ms['kgrep']:.1f} | {ms['ripgrep']:.1f} | "
               f"{ms['ripgrep'] / ms['bgrep']:.2f}x | {ms['ripgrep'] / ms['kgrep']:.2f}x |", flush=True)
+    print('\nPeak memory in MB (with mapped files)\n\n| Search | bgrep (Blood) | kgrep (Rust) | ripgrep |\n|---|--:|--:|--:|')
+    for row, (group, name, args, _) in zip(rows, CASES):  # after all timed runs, as this keeps the processor hot
+        mb = row['memory'] = {t: memory.peak([TOOLS[t], '--no-config'] + args, cwd=WORK, env=ENV, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for t in TOOLS}
+        print(f'| {group}: {name} | ' + ' | '.join('{:.1f} ({:.1f})'.format(*mb[t]) for t in TOOLS) + ' |', flush=True)
     mean = lambda t: statistics.geometric_mean(r['ripgrep'] / r[t] for r in rows)
     print(f"\nTimes in ms. Average speed (geometric mean), ripgrep = 1: bgrep {mean('bgrep'):.2f}x, kgrep {mean('kgrep'):.2f}x (higher is faster)")
     print('kgrep printed the same as bgrep in every search' if not wrong else f'{wrong} searches differ from bgrep')

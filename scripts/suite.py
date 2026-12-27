@@ -6,7 +6,7 @@ are used, and `rg` is replaced by each program in turn. The order is random in e
 usage: suite.py [RUNS] [NAME PATTERN]    EXTRA="name=/path/to/program ..." adds programs
 """
 import hashlib, importlib.machinery, importlib.util, json, os, random, re, statistics, subprocess, sys, time
-import fresh
+import fresh, memory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -46,7 +46,7 @@ def main():
     download(suite, names)
     if '--download' in sys.argv: return
     suite.has_linux = lambda _: True  # the kernel's source, without building it first
-    rows, lines, page = [], [], []
+    rows, lines, page, used, later = [], [], [], [], []
     for corpus, path in {'linux': 'linux', 'subtitles_en': 'subtitles/en.sample.txt', 'subtitles_ru': 'subtitles/ru.txt'}.items():
         if any(n.startswith('bench_' + corpus) for n in names): fresh.reload(DATA + '/' + path)
 
@@ -77,16 +77,24 @@ def main():
             rows.append(ms)
             corpus = next(c for c in CORPORA if label.startswith(c))
             page.append({'group': CORPORA[corpus], 'name': label[len(corpus) + 1:].replace('_', ' '), **{t: round(v, 1) for t, v in ms.items()}})
+            later.append((label, command.cmd[1:], kwargs))
             note = f' (lines: {", ".join(f"{t} {results[t][1]}" for t in ["ripgrep"] + different)})' if different else ''
             say(f'| {label}{note} | ' + ' | '.join(f'{ms[t]:.1f}' for t in TOOLS) + ' |')
     means = {t: statistics.geometric_mean(r['ripgrep'] / r[t] for r in rows) for t in TOOLS}
     say(f'| **Average speed, ripgrep = 1 (geometric mean, higher is faster)** | ' + ' | '.join(f'**{means[t]:.2f}x**' for t in TOOLS) + ' |')
+    for row, (label, args, kwargs) in zip(page, later):  # after all timed runs, as this keeps the processor hot
+        mb = row['memory'] = {t: memory.peak([TOOLS[t]] + args, **kwargs) for t in TOOLS}
+        used.append(f'| {label} | ' + ' | '.join('{:.1f} ({:.1f})'.format(*mb[t]) for t in TOOLS) + ' |')
+    print('\nPeak memory in MB (with mapped files)\n\n' + '\n'.join(used))
     if not ONLY:
         with open(ROOT + '/docs/suite.md', 'w') as f:
             f.write(f"# ripgrep's own benchmark suite\n\nMedian of {RUNS} runs in ms. Made by `make suite`. `plain` is kgrep as translated,\n"
                     "without the searches it adds to bgrep's, to compare the languages with the same code.\n"
                     'The Linux kernel is searched as source, without building it first as the suite asks.\n'
-                    'All data is read from disk again before the first search, see `scripts/fresh.py`.\n\n' + '\n'.join(lines) + '\n')
+                    'All data is read from disk again before the first search, see `scripts/fresh.py`.\n\n' + '\n'.join(lines) + '\n\n'
+                    '## Peak memory\n\nMemory that a program allocates itself, in MB, and in brackets its resident memory (RSS), which also counts its code and\n'
+                    'the files it maps into memory. The system can take those back at any time. Median peak of 3 more runs.\n\n'
+                    '| Benchmark | ' + ' | '.join(TOOLS) + ' |\n|---' + '|--:' * len(TOOLS) + '|\n' + '\n'.join(used) + '\n')
         with open(ROOT + '/docs/suite.js', 'w') as f:
             f.write('const SUITE = ' + json.dumps({'runs': RUNS, 'rows': page}, indent=1) + ';\n')
 

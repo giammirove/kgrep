@@ -24,6 +24,7 @@ h3{font-size:.9rem;margin:1.1rem 0 .2rem}
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}th,td{padding:.35rem .6rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}
 pre{overflow-x:auto;border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;font-size:.9rem}
 @media(max-width:34rem){.row{grid-template-columns:7rem 1fr}h1{font-size:1.8rem}}
+td small{display:inline-block;min-width:3.6em;color:var(--ink2)}
 h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:pointer;margin:1rem 0}
 </style>
 <h1>Is Blood faster than Rust?</h1>
@@ -39,6 +40,9 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 <details><summary>All times in ms</summary>
 <div class="wide"><table><thead><tr><th>Median time in ms<th>bgrep<th>kgrep, same code<th>kgrep with additions<th>ripgrep</thead><tbody id="suite-table"></tbody></table></div>
 </details>
+<h3 id="memory">Memory for each search</h3>
+<p class="note">Peak of the memory each program allocates itself, so lower is better. In grey, its resident memory (RSS), which also counts its code and the files it maps into memory. ripgrep maps single files unless told not to, so its RSS is about the size of the file, but the system can take that memory back at any time.</p>
+<div class="wide"><table><thead><tr><th>Peak memory in MB<th>bgrep<th>kgrep, same code<th>kgrep with additions<th>ripgrep</thead><tbody id="suite-memory"></tbody></table></div>
 
 <h2>13 more searches</h2>
 <p class="note">Picked for this project, so there is no average. None of them uses the additions.</p>
@@ -49,10 +53,13 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 <details><summary>All times in ms</summary>
 <div class="wide"><table><thead><tr><th>Median time in ms<th>bgrep<th>kgrep<th>ripgrep</thead><tbody id="table"></tbody></table></div>
 </details>
+<h3>Memory for each search</h3>
+<p class="note">In grey, RSS with mapped files, as <a href="#memory">above</a>. With one thread, bgrep and kgrep also map the log.</p>
+<div class="wide"><table><thead><tr><th>Peak memory in MB<th>bgrep<th>kgrep<th>ripgrep</thead><tbody id="memory-table"></tbody></table></div>
 
 <h2>What this does and doesn't show</h2>
 <ul>
-<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 7 of the 42 commands: 5 on Russian text and 2 near ties. In the worst one it takes 0.18 seconds, bgrep about 24 and the plain translation about 21.</li>
+<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 6 of the 42 commands: 5 on Russian text and a near tie. In the worst one it takes 0.19 seconds, bgrep about 26 and the plain translation about 22.</li>
 <li><strong>Much of the speed comes from using more cores.</strong> bgrep and kgrep split one large file between threads, and ripgrep doesn't. On one thread, a large file takes about the same time in all three.</li>
 <li><strong>How the test files lie in memory matters.</strong> Up to version 0.1.1 they were searched as downloaded, which made ripgrep up to twice as slow on large files. They are now read from disk again first, which lowers the averages of bgrep and the plain translation.</li>
 <li><strong>It covers one program.</strong> It says nothing about Blood's other benchmarks.</li>
@@ -62,7 +69,7 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 </ul>
 
 <h2 id="additions">Additions</h2>
-<p>The kgrep you install also has <a href="https://github.com/giammirove/kgrep/blob/main/src/faster.rs">code that isn't Blood's</a>, which doesn't count in the comparison of the languages. Compared with kgrep 0.1.1, searching for a word takes 8 to 20% less time in the Linux source, about 50% less in a 1.6 GB file (with up to 8 threads instead of 4, and 10 to 20% more processor time), and about 12% less in a small project. Some patterns without fixed text, and some searches for non-English text, are several times faster than in bgrep. Those were written to fix slow cases found with ripgrep's suite, and raise the average there more than everyday searches would. <a href="https://github.com/giammirove/kgrep/blob/main/docs/languages.md">Examples in eight languages</a>, with those that ripgrep wins.</p>
+<p>The kgrep you install also has <a href="https://github.com/giammirove/kgrep/blob/main/src/faster.rs">code that isn't Blood's</a>, which doesn't count in the comparison of the languages. Compared with kgrep 0.1.1, searching for a word takes 8 to 20% less time in the Linux source, about 50% less in a 1.6 GB file (with up to 8 threads instead of 4, and 10 to 20% more processor time), and about 12% less in a small project. In a folder with 8 logs of 30 MB it takes 8 ms instead of 43, and ripgrep 16. Some patterns without fixed text, and some searches for non-English text, are several times faster than in bgrep. Those were written to fix slow cases found with ripgrep's suite, and raise the average there more than everyday searches would. <a href="https://github.com/giammirove/kgrep/blob/main/docs/languages.md">Examples in eight languages</a>, with those that ripgrep wins.</p>
 
 <h2>Install</h2>
 <pre>curl -fsSL https://raw.githubusercontent.com/giammirove/kgrep/main/scripts/install.sh | sh</pre>
@@ -84,19 +91,21 @@ const tip=$('tip'),hide=()=>tip.style.display='none';
 const SAME=[['bgrep','bgrep (Blood)','s2'],['kgrep','kgrep (Rust)','s1']];
 const ALL=[['bgrep','bgrep (Blood)','s2'],['plain','kgrep, same code (Rust)','s1'],['kgrep','kgrep with additions','s3']];
 const short=n=>n.replace(/ \(.*/,'');
-function draw(R,T,facts,chart,table,averages){
+const mb=n=>n.toLocaleString('en',{minimumFractionDigits:n<100?1:0,maximumFractionDigits:n<100?1:0});
+function draw(R,T,facts,chart,table,memory,averages){
  if(facts)$(facts).innerHTML=T.map(([t,n])=>`<div><b>${mean(R,t)}</b><span>${n}: average speed, ripgrep = 1</span></div>`).join('');
- const max=Math.max(1,...R.flatMap(r=>T.map(([k])=>r.ripgrep/r[k])));let g='',h='',t='';
- R.forEach((r,i)=>{if(r.group!==g){g=r.group;const G=R.filter(x=>x.group===g);h+=`<h3>${esc(g)}${averages?`<small>average: ${T.map(([k,n])=>short(n)+' '+mean(G,k)).join(', ')}</small>`:''}</h3>`;t+=`<tr><th colspan="${T.length+2}">${esc(g)}</th></tr>`}
+ const max=Math.max(1,...R.flatMap(r=>T.map(([k])=>r.ripgrep/r[k])));let g='',h='',t='',m='';
+ R.forEach((r,i)=>{if(r.group!==g){g=r.group;const G=R.filter(x=>x.group===g);h+=`<h3>${esc(g)}${averages?`<small>average: ${T.map(([k,n])=>short(n)+' '+mean(G,k)).join(', ')}</small>`:''}</h3>`;const c=`<tr><th colspan="${T.length+2}">${esc(g)}</th></tr>`;t+=c;m+=c}
   const b=(k,c)=>{const x=r.ripgrep/r[k];return `<div class="bar" style="width:${x/max*100}%;background:var(--${c})"><span style="left:${Math.max(100,100/x)}%">${x.toFixed(2)}×</span></div>`};
   h+=`<div class="row" tabindex="0" data-i="${i}"><div>${esc(r.name)}</div><div class="plot" style="--one:${100/max}%">${T.map(([k,,c])=>b(k,c)).join('')}</div></div>`;
-  t+=`<tr><td>${esc(r.name)}${T.map(([k])=>`<td>${f(r[k])}`).join('')}<td>${f(r.ripgrep)}</tr>`});
- $(chart).innerHTML=h;$(table).innerHTML=t;
- const show=(e,x,y)=>{const r=R[e.dataset.i];tip.innerHTML=[...T,['ripgrep','ripgrep']].map(([k,n])=>`${short(n)} ${f(r[k])} ms`).join('<br>');tip.style.display='block';tip.style.left=Math.min(x+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(y+14,innerHeight-tip.offsetHeight-8)+'px'};
+  t+=`<tr><td>${esc(r.name)}${T.map(([k])=>`<td>${f(r[k])}`).join('')}<td>${f(r.ripgrep)}</tr>`;
+  m+=`<tr><td>${esc(r.name)}${[...T,['ripgrep']].map(([k])=>`<td>${mb(r.memory[k][0])} <small>${mb(r.memory[k][1])}</small>`).join('')}</tr>`});
+ $(chart).innerHTML=h;$(table).innerHTML=t;$(memory).innerHTML=m;
+ const show=(e,x,y)=>{const r=R[e.dataset.i];tip.innerHTML=[...T,['ripgrep','ripgrep']].map(([k,n])=>`${short(n)} ${f(r[k])} ms, ${mb(r.memory[k][0])} MB`).join('<br>');tip.style.display='block';tip.style.left=Math.min(x+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(y+14,innerHeight-tip.offsetHeight-8)+'px'};
  $(chart).querySelectorAll('.row').forEach(e=>{e.onmousemove=v=>show(e,v.clientX,v.clientY);e.onmouseleave=hide;e.onfocus=()=>{const b=e.getBoundingClientRect();show(e,b.left+b.width/2,b.bottom-10)};e.onblur=hide});
 }
-draw(RESULTS.rows,SAME,null,'chart','table');draw(SUITE.rows,ALL,'suite-facts','suite-chart','suite-table',true);
+draw(RESULTS.rows,SAME,null,'chart','table','memory-table');draw(SUITE.rows,ALL,'suite-facts','suite-chart','suite-table','suite-memory',true);
 $('setup').textContent=`Median of ${RESULTS.runs} runs on the same computer.`;
-$('suite-setup').textContent=`Median of ${SUITE.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}. All programs printed the same lines every time. Rows with the same code still differ by up to about 15%, by chance.`;
+$('suite-setup').textContent=`Median of ${SUITE.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}. All programs printed the same lines every time. Between full runs, the averages change by about 4%, mostly with the processor's temperature. Most rows with the same code are within 20% of each other. In two Russian searches that ignore case, kgrep was about 25 to 35% faster in every run.`;
 </script>
 </html>

@@ -13,9 +13,9 @@ function by function. If Blood were the reason, the translation would be slower.
 | Average speed on ripgrep's own benchmark suite, 42 searches | ripgrep = 1, higher is faster |
 |---|--:|
 | ripgrep (Rust) | 1.00x |
-| bgrep (Blood) | 1.66x |
-| **kgrep, the same code (Rust)** | **1.76x** |
-| kgrep with [additions](#additions) that are not Blood's code | 4.29x |
+| bgrep (Blood) | 1.60x |
+| **kgrep, the same code (Rust)** | **1.71x** |
+| kgrep with [additions](#additions) that are not Blood's code | 4.43x |
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
 
@@ -61,8 +61,12 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 
 ## What this does and doesn't show
 
-- bgrep isn't always faster than ripgrep. ripgrep wins 7 of the suite's 42 commands: 5 on Russian text and 2 near ties. In
-  the worst one it takes 0.18 seconds, bgrep about 24 and the plain translation about 21.
+- bgrep isn't always faster than ripgrep. ripgrep wins 6 of the suite's 42 commands: 5 on Russian text and a near tie. In
+  the worst one it takes 0.19 seconds, bgrep about 26 and the plain translation about 22.
+- The averages change by about 4% from one full run to the next, mostly with the processor's temperature.
+- Memory is measured for every search, in [docs/suite.md](docs/suite.md). In the Linux source, ripgrep allocates 61 to 73 MB,
+  kgrep 15 to 19 and bgrep 11 to 12. For one large file, all three mostly need less than 5 MB. Tools that show RSS report the whole
+  file for ripgrep, because it maps the file into memory.
 - Much of the speed comes from using more cores: bgrep and kgrep split one large file between threads, and ripgrep doesn't.
   On one thread, a large file takes about the same time in all three.
 - How the test files lie in memory matters. Up to version 0.1.1 they were searched as downloaded, which made ripgrep up to
@@ -85,6 +89,9 @@ no faster than bgrep:
 - Large files: a word in 1.6 GB takes about half the time, and a quarter at a terminal, where bgrep uses one thread. Up to
   8 threads work on it instead of 4, and they no longer stop after each block to wait for each other. This costs 10 to 20%
   more processor time.
+- Folders of large files, such as logs: a word in 8 files of 30 MB takes 8 ms instead of 43 (ripgrep: 16). Threads with
+  nothing else to do help with files of 4 MB and more. This costs about a third more processor time, and 17 MB of memory where
+  bgrep allocates 2 (ripgrep: about 60 to 70). Folders of smaller files take the same time as before.
 - Small projects: about 12% less time. With 8,000 files it is about 4%.
 
 Some patterns without fixed text (`[0-9a-f]{12}`, `\w{15,}`) and some searches for non-English text are several times
