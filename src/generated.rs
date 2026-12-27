@@ -31411,7 +31411,7 @@ eff_w
 } else {
 1_u64
 };
-std_tasks_parallel_for(n_w, |mut _wi: u64| {
+run_tree_workers(&root_dir, n_w, |mut _wi: u64| {
 bgrep_run_sorted_worker(&root_dir, root_path, &root_run, root_rules, &sorted_pool, tok);
 });
 };
@@ -31754,7 +31754,7 @@ let mut out: std_bytes_Bytes = std_bytes_Bytes_with_capacity((src.len() as u64))
 std_bytes_Bytes_push_bytes(&mut out, src);
 out
 }
-pub fn bgrep_lean_process_files(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut dir: &std_os_DirFd, mut dctx: bgrep_LeanDirCtx<'_>, mut names: &std_bytes_Bytes, mut spans: &[walk_RawDirItem], mut pool: &bgrep_LeanPool, mut thresh: u64, local_stack: &mut std_Vec<bgrep_LeanWork>, shown_buf: &mut std_bytes_Bytes, scratch: &mut std_bytes_Bytes, out: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx, log: &mut bgrep_FragmentLog, totals: &mut bgrep_Totals, matched: &mut bool, had_error: &mut bool) {
+pub fn bgrep_lean_process_files(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut dir: &std_os_DirFd, mut dctx: bgrep_LeanDirCtx<'_>, mut names: &std_bytes_Bytes, mut spans: &[walk_RawDirItem], mut pool: &bgrep_LeanPool, mut crew: Option<&crate::faster::Crew>, mut thresh: u64, local_stack: &mut std_Vec<bgrep_LeanWork>, shown_buf: &mut std_bytes_Bytes, scratch: &mut std_bytes_Bytes, out: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx, log: &mut bgrep_FragmentLog, totals: &mut bgrep_Totals, matched: &mut bool, had_error: &mut bool) {
 let mut shape: bgrep_Shape = cfg.shape;
 let mut fcfg: bgrep_WalkFileCfg = bgrep_WalkFileCfg { color: cfg.color, shape: shape, early_64k: cfg.early_64k, sink_mode: bgrep_SinkMode::Buffer, expect_reg: false, trust_short: false, allow_mmap: false };
 { let a1_1 = cfg.shown_prefix; let a1_2 = dctx.rel; bgrep_format_shown_dir_into(&mut (*shown_buf), a1_1, a1_2) };
@@ -31767,6 +31767,7 @@ break;
 };
 if (cfg.workers > 1_u64) && (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) > 0_u32) {
 bgrep_lean_maybe_donate_files(cfg, &(*dig_mx), &(*pool), dctx, std_bytes_Bytes_view_of(&(*names)), spans, fi, &mut end, false, false, &mut (*local_stack));
+if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 };
 let mut sp: walk_RawDirItem = spans[fi as usize];
 let mut off: u64 = (sp.off as u64);
@@ -31781,15 +31782,17 @@ r
 bgrep_WalkFileStep::Huge { fd: mut hfd, size: mut size, .. } => {
 if (cfg.workers > 1_u64) {
 let mut force_huge: bool = (size >= bgrep_PAR_HUGE_MIN);
+if let Some(crew) = crew { crew.hurry() };
 if (force_huge || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) > 0_u32)) {
 bgrep_lean_maybe_donate_files(cfg, &(*dig_mx), &(*pool), dctx, std_bytes_Bytes_view_of(&(*names)), spans, (fi + 1_u64), &mut end, true, force_huge, &mut (*local_stack));
+if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 };
 };
 let mut r: Result<bgrep_FileHit, i32> = (match ('t3: {
 let _defer4 = rt::defer(|| { std_os_close_quiet((hfd).clone()); });
 let mut shown_v: &[u8] = std_bytes_Bytes_view_of(&(*shown_buf));
 let mut paint: bgrep_Paint = bgrep_make_paint(shown_v, &(*cfg.opts), cfg.color, shape);
-let mut mapped: Option<bgrep_FileHit> = if (*cfg.opts).walk_mmap {
+let mut mapped: Option<bgrep_FileHit> = if (*cfg.opts).walk_mmap && !(crate::faster::ON && (cfg.workers > 1_u64)) {
 (match bgrep_try_search_walked_huge_mapped(shown_v, &(*cfg.opts), &(*cfg.engine), &hfd, size, &mut (*scratch), &mut (*out), &mut (*ctx), &paint, shape, bgrep_SinkMode::Buffer) { Ok(v) => v, Err(e) => break 't3 Err(e) })
 } else {
 None
@@ -31842,7 +31845,7 @@ bgrep_lean_flush(&(*pool), cfg, &mut (*out));
 fi += 1_u64;
 };
 }
-pub fn bgrep_run_lean_worker(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut pool: &bgrep_LeanPool) -> bgrep_LeanWorkerRes {
+pub fn bgrep_run_lean_worker(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut pool: &bgrep_LeanPool, crew: Option<&crate::faster::Crew>) -> bgrep_LeanWorkerRes {
 let mut dent_buf: std_bytes_Bytes = std_bytes_Bytes_new();
 let mut names: std_bytes_Bytes = std_bytes_Bytes_new();
 let mut spans: std_Vec<walk_RawDirItem> = std_Vec { items: vec![] };
@@ -31913,6 +31916,7 @@ bgrep_lean_release_stack(&(*dig_mx), &mut local_stack);
 std_sync_Channel_close(&(*pool).ch);
 break;
 };
+if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 match work {
 bgrep_LeanWork::Dir(mut job) => {
 let mut path_len: u64 = if (std_bytes_Bytes_len(&job.path_cstr) > 0u64) {
@@ -32047,13 +32051,14 @@ let mut dctx: bgrep_LeanDirCtx<'_> = bgrep_LeanDirCtx { path_cstr: std_bytes_Byt
 job.rel_off
 }, depth: job.depth, trust_short: trust_short };
 if (job.depth == 0_u32) && (std_Vec_len(&kept_dirs) == 0_u64) && (cfg.workers > 1_u64) && (std_Vec_len(&kept_files) > 1_u64) && (std_Vec_len(&kept_files) <= bgrep_PAR_BATCH_FILES) && bgrep_flat_dir_wants_par(&dir, &names, &kept_files.items[..], &(*cfg.opts)) {
+if let Some(crew) = crew { crew.hurry() };
 let mut ordered: std_Vec<walk_RawDirItem> = bgrep_sort_spans_desc_by_size(&dir, &names, &kept_files.items[..], &(*cfg.opts));
 for mut ki in 1u64..std_Vec_len(&ordered) {
 bgrep_lean_send_file_chunk(&(*pool), &(*dig_mx), dctx, std_bytes_Bytes_view_of(&names), &ordered.items[..], ki, (ki + 1_u64));
 };
-bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &names, &&ordered.items[..][0_u64 as usize..1_u64 as usize], &(*pool), thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
+bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &names, &&ordered.items[..][0_u64 as usize..1_u64 as usize], &(*pool), crew, thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
 } else {
-bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &names, &kept_files.items[..], &(*pool), thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
+bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &names, &kept_files.items[..], &(*pool), crew, thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
 };
 };
 }
@@ -32108,7 +32113,7 @@ let mut rel_v: &[u8] = if (path_len > ro) {
 &std_bytes_Bytes_view_of(&job.path_cstr)[0u64 as usize..0u64 as usize]
 };
 let mut dctx: bgrep_LeanDirCtx<'_> = bgrep_LeanDirCtx { path_cstr: std_bytes_Bytes_view_of(&job.path_cstr), rel: rel_v, rel_off: job.rel_off, depth: job.depth, trust_short: job.trust_short };
-bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &job.names, &job.spans.items[..], &(*pool), thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
+bgrep_lean_process_files(cfg, &(*dig_mx), &dir, dctx, &job.names, &job.spans.items[..], &(*pool), crew, thresh, &mut local_stack, &mut shown_buf, &mut scratch, &mut out, &mut ctx, &mut log, &mut totals, &mut matched, &mut had_error);
 if (std_sync_Atomic_load(&(*pool).stop, std_sync_Ordering::Relaxed) == 0_u32) {
 bgrep_lean_finish(&(*pool));
 } else {
@@ -32153,9 +32158,14 @@ workers
 } else {
 1_u64
 };
-let mut w_outs: std_Vec<bgrep_LeanWorkerRes> = std_tasks_run_workers(n_w, |mut _wi: u64| {
-bgrep_run_lean_worker(cfg, &dig_mx, &pool)
-});
+let mut w_outs: std_Vec<bgrep_LeanWorkerRes> = if crate::faster::ON {
+std_sync_Atomic_store(&pool.idle, ((n_w - 1u64) as u32), std_sync_Ordering::Relaxed);
+crate::faster::run_crew(n_w, |crew| bgrep_run_lean_worker(cfg, &dig_mx, &pool, Some(crew)))
+} else {
+std_tasks_run_workers(n_w, |mut _wi: u64| {
+bgrep_run_lean_worker(cfg, &dig_mx, &pool, None)
+})
+};
 let bgrep_LeanPool { ch: mut work_ch, live: mut live, idle: mut idle, stop: mut stop, out: mut out_mx, .. } = pool;
 ;
 let mut rest: std_Vec<bgrep_LeanWork> = std_sync_Channel_into_vec(work_ch);
@@ -34632,7 +34642,7 @@ std_sync_Channel_close(&(*pool).ch);
 return true;
 };
 };
-if !((*ub).first_seen) && (std_bytes_Bytes_len(&(*ub).out) > lb) {
+if !((*ub).first_seen) && (std_bytes_Bytes_len(&(*ub).out) > lb) && (!(crate::faster::ON) || (*ub).ctx.printed_any) {
 (*ub).first_seen = true;
 if !(pb) && (*ub).ctx.printed_any {
 (*ub).starts_sep = true;
@@ -34754,7 +34764,7 @@ if (std_sync_Atomic_fetch_sub(&(*pool).live, 1u64, std_sync_Ordering::AcqRel) ==
 std_sync_Channel_close(&(*pool).ch);
 };
 }
-pub fn bgrep_run_unsorted_file_spans(mut dir: &std_os_DirFd, mut names: &std_bytes_Bytes, mut spans: &[walk_RawDirItem], mut rng: bgrep_UnsortedRange, mut shown_prefix: &[u8], mut parent_rel: &[u8], mut need_path: bool, mut files: bgrep_UnsortedFiles<'_>, mut pool: &bgrep_UnsortedPool, ub: &mut bgrep_UnsortedBuf) {
+pub fn bgrep_run_unsorted_file_spans(mut dir: &std_os_DirFd, mut names: &std_bytes_Bytes, mut spans: &[walk_RawDirItem], mut rng: bgrep_UnsortedRange, mut shown_prefix: &[u8], mut parent_rel: &[u8], mut need_path: bool, mut files: bgrep_UnsortedFiles<'_>, mut pool: &bgrep_UnsortedPool, ub: &mut bgrep_UnsortedBuf, mut share: crate::faster::Share<'_>, mut crew: Option<&crate::faster::Crew>) {
 let mut base_len: u64 = 0u64;
 if need_path {
 bgrep_format_shown_dir_into(&mut (*ub).shown, shown_prefix, parent_rel);
@@ -34764,6 +34774,10 @@ std_bytes_Bytes_clear(&mut (*ub).shown);
 };
 let mut has_max_sz: bool = matches!(&(*files.opts).max_filesize, Some(..));
 for mut i in rng.start..rng.end {
+if (i >= rng.end) {
+break;
+};
+rng.end = share.files(&(*names), spans, i, rng.end, &(*pool), crew);
 if (std_sync_Atomic_load(&(*pool).stop, std_sync_Ordering::Relaxed) != 0_u32) {
 break;
 };
@@ -34817,9 +34831,9 @@ return None;
 let mut ep: std_bytes_Bytes = bgrep_format_shown_leaf(shown_prefix, rel_bytes, leaf, true);
 Some(bgrep_fmt_errno_msg(std_bytes_Bytes_view_of(&ep), bgrep_broken_symlink_errno(&(*dir), &(*names), off, len)))
 }
-pub fn bgrep_run_unsorted_worker(mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut roots: &[bgrep_UnsortedRoot], mut wcfg: bgrep_UnsortedWalk<'_>, mut pc: bgrep_UnsortedPoolCfg, mut pool: &bgrep_UnsortedPool) -> bgrep_UnsortedWorkerRes {
+pub fn bgrep_run_unsorted_worker(mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut roots: &[bgrep_UnsortedRoot], mut wcfg: bgrep_UnsortedWalk<'_>, mut pc: bgrep_UnsortedPoolCfg, mut pool: &bgrep_UnsortedPool, crew: Option<&crate::faster::Crew>) -> bgrep_UnsortedWorkerRes {
 let mut shape: bgrep_Shape = bgrep_file_shape(&(*wcfg.opts));
-let mut fcfg: bgrep_WalkFileCfg = bgrep_WalkFileCfg { color: pc.color, shape: shape, early_64k: bgrep_is_early_stream(&(*wcfg.opts), shape), sink_mode: bgrep_SinkMode::Buffer, expect_reg: false, trust_short: false, allow_mmap: (*wcfg.opts).walk_mmap };
+let mut fcfg: bgrep_WalkFileCfg = bgrep_WalkFileCfg { color: pc.color, shape: shape, early_64k: bgrep_is_early_stream(&(*wcfg.opts), shape), sink_mode: bgrep_SinkMode::Buffer, expect_reg: false, trust_short: false, allow_mmap: ((*wcfg.opts).walk_mmap && !(crate::faster::ON && (pc.workers > 1_u64))) };
 let mut files: bgrep_UnsortedFiles<'_> = bgrep_UnsortedFiles { opts: wcfg.opts, engine: wcfg.engine, frag_bytes: wcfg.frag_bytes, fcfg: fcfg, flush_cap: pc.flush_cap, sink_mode: pc.sink_mode };
 let mut lcfg: bgrep_ListCfg = bgrep_ListCfg { has_excludes: ((wcfg.excludes.len() as u64) > 0u64), sort_entries: false };
 let mut need_path: bool = (!(((*wcfg.opts).quiet && !((*wcfg.opts).json))) || matches!(&(*wcfg.opts).mode, bgrep_Mode::Files));
@@ -34885,6 +34899,7 @@ bgrep_finish_unsorted_item(&(*pool));
 std_sync_Channel_close(&(*pool).ch);
 break;
 };
+if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 match item {
 bgrep_UnsortedWork::Files(mut fb) => {
 let mut rmeta = &roots[(fb.root_id as u64) as usize];
@@ -34921,7 +34936,7 @@ let mut sh0: std_bytes_Bytes = bgrep_format_shown_leaf(std_bytes_Bytes_view_of(&
 Ok(mut dir) => {
 let _defer5 = rt::defer(|| { std_os_DirFd_close_quiet((dir).clone()); });
 files.fcfg.trust_short = (((std_Vec_len(&fb.spans) > 0u64) && !(matches!(&(*wcfg.opts).mode, bgrep_Mode::Files))) && bgrep_lean_trusts_short_eof(&dir, (*wcfg.opts).follow));
-bgrep_run_unsorted_file_spans(&dir, &fb.names, &fb.spans.items[..], bgrep_UnsortedRange { start: 0u64, end: std_Vec_len(&fb.spans) }, std_bytes_Bytes_view_of(&(*rmeta).shown_prefix), std_bytes_Bytes_view_of(&parent_rel), need_path, files, &(*pool), &mut ub);
+bgrep_run_unsorted_file_spans(&dir, &fb.names, &fb.spans.items[..], bgrep_UnsortedRange { start: 0u64, end: std_Vec_len(&fb.spans) }, std_bytes_Bytes_view_of(&(*rmeta).shown_prefix), std_bytes_Bytes_view_of(&parent_rel), need_path, files, &(*pool), &mut ub, crate::faster::Share::new(fb.root_id, &fb.dir_cstr, fb.rel_off, fb.follow_self), crew);
 }
 };
 bgrep_finish_unsorted_item(&(*pool));
@@ -35127,6 +35142,7 @@ batch_files
 std_Vec_len(&kept_files)
 };
 if flat_big {
+if let Some(crew) = crew { crew.hurry() };
 kept_files = bgrep_sort_spans_desc_by_size(&dir, &names, &kept_files.items[..], &(*wcfg.opts));
 let mut batch_rel_off: u32 = (flen as u32);
 let mut ki: u64 = std_Vec_len(&kept_files);
@@ -35151,7 +35167,7 @@ let mut pr_view: &[u8] = if (flen > ro) {
 &std_bytes_Bytes_view_of(&job.path_cstr)[0u64 as usize..0u64 as usize]
 };
 files.fcfg.trust_short = (!(matches!(&(*wcfg.opts).mode, bgrep_Mode::Files)) && bgrep_lean_trusts_short_eof(&dir, (*wcfg.opts).follow));
-bgrep_run_unsorted_file_spans(&dir, &names, &kept_files.items[..], bgrep_UnsortedRange { start: 0u64, end: inline_end }, std_bytes_Bytes_view_of(&(*rmeta).shown_prefix), pr_view, need_path, files, &(*pool), &mut ub);
+bgrep_run_unsorted_file_spans(&dir, &names, &kept_files.items[..], bgrep_UnsortedRange { start: 0u64, end: inline_end }, std_bytes_Bytes_view_of(&(*rmeta).shown_prefix), pr_view, need_path, files, &(*pool), &mut ub, crate::faster::Share::new(job.root_id, &job.path_cstr, if (job.depth == 0_u32) { (flen as u32) } else { job.rel_off }, (job.depth == 0_u32)), crew);
 };
 bgrep_shrink_dir_buf_if_large(&mut dent_buf);
 bgrep_shrink_dir_buf_if_large(&mut names);
@@ -35283,9 +35299,14 @@ bgrep_OUT_CHUNK
 };
 let mut wpc: bgrep_UnsortedPoolCfg = bgrep_UnsortedPoolCfg { workers: eff_w, flush_cap: cap, color: pc.color, sink_mode: pc.sink_mode };
 let mut pool: bgrep_UnsortedPool = bgrep_UnsortedPool { ch: work_ch, live: live, idle: idle, stop: stop, out: out_mx };
-let mut w_outs: std_Vec<bgrep_UnsortedWorkerRes> = std_tasks_run_workers(eff_w, |mut _wi: u64| {
-bgrep_run_unsorted_worker(&(*dig_mx), roots, wcfg, wpc, &pool)
-});
+let mut w_outs: std_Vec<bgrep_UnsortedWorkerRes> = if crate::faster::ON {
+std_sync_Atomic_store(&pool.idle, ((eff_w - 1u64) as u32), std_sync_Ordering::Relaxed);
+crate::faster::run_crew(eff_w, |crew| { if !(has_dir_seed) { crew.hurry() }; bgrep_run_unsorted_worker(&(*dig_mx), roots, wcfg, wpc, &pool, Some(crew)) })
+} else {
+std_tasks_run_workers(eff_w, |mut _wi: u64| {
+bgrep_run_unsorted_worker(&(*dig_mx), roots, wcfg, wpc, &pool, None)
+})
+};
 let bgrep_UnsortedPool { ch: mut work_ch, live: mut live, idle: mut idle, stop: mut stop, out: mut out_mx, .. } = pool;
 ;
 let mut rest: std_Vec<bgrep_UnsortedWork> = std_sync_Channel_into_vec(work_ch);
@@ -35748,7 +35769,7 @@ let mut mac_count: bool = ((((rt::target_os() == 1_u8) && matches!(&(*opts).mode
 let mut auto_cap: u64 = if mac_count && (size >= 8_388_608u64) {
 8u64
 } else {
-bgrep_PAR_SINGLE_AUTO_MAX
+crate::faster::threads_for_one_file()
 };
 if ((*opts).threads == 0u64) {
 let mut min_sz: u64 = if mac_count {

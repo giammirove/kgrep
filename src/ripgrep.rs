@@ -275,7 +275,8 @@ pub fn swap(fd: i32) {
     let Some(x) = EXTRA.get() else { return };
     let Ok(meta) = file.metadata() else { return };
     if meta.is_dir() { return }
-    let full = std::fs::read_link(format!("/proc/self/fd/{fd}")).unwrap_or_default();
+    // Not /proc/self, which only shows the files of the main thread.
+    let full = std::fs::read_link(format!("/proc/thread-self/fd/{fd}")).unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
     let path = full.strip_prefix(&cwd).unwrap_or(&full);
     let command = match &x.pre {

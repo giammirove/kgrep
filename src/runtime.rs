@@ -66,11 +66,13 @@ pub fn std_tasks_CancelToken_cancel(t: std_tasks_CancelToken) { t.0.store(true, 
 type Job = Box<dyn FnOnce() + Send>;
 static IDLE: std::sync::Mutex<Vec<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(Vec::new());
 fn on_pool(job: Job) {
+    // Shares this thread's open files, as an idle thread wouldn't: a new thread gets those of its creator.
+    if crate::faster::has_own_files() { std::thread::spawn(move || { crate::faster::inherit_own_files(); job() }); return }
     let idle = IDLE.lock().unwrap().pop();
     let tx = idle.unwrap_or_else(|| {
         let (tx, rx) = std::sync::mpsc::channel::<Job>();
         let me = tx.clone();
-        std::thread::spawn(move || for job in rx { job(); IDLE.lock().unwrap().push(me.clone()) });
+        std::thread::spawn(move || for job in rx { job(); if crate::faster::has_own_files() { break } IDLE.lock().unwrap().push(me.clone()) });
         tx
     });
     tx.send(job).unwrap()
@@ -97,7 +99,16 @@ pub fn std_tasks_run_workers<T: Send>(n: u64, f: impl Fn(u64) -> T + Sync) -> st
     std_Vec { items: slots.into_iter().map(|s| s.into_inner().unwrap().unwrap()).collect() }
 }
 pub fn std_tasks_parallel_for(n: u64, f: impl Fn(u64) + Sync) { std_tasks_run_workers(n, f); }
-pub fn std_rt_cpu_count() -> u64 { std::thread::available_parallelism().map_or(1, |n| n.get() as u64) }
+/// Workers that search a tree. They only pass paths to each other, and `root` is the only open file they share.
+pub fn run_tree_workers<T: Send>(root: &std_os_DirFd, n: u64, f: impl Fn(u64) -> T + Sync) -> std_Vec<T> {
+    std_tasks_run_workers(n, |i| { if i > 0 { crate::faster::own_files(Some(root.raw)) } f(i) })
+}
+pub fn std_rt_cpu_count() -> u64 {
+    let count = || std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+    // Asked for several times, and this reads the container's limits from files each time. So does bgrep.
+    static N: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    if crate::faster::ON { *N.get_or_init(count) } else { count() }
+}
 
 // ---- blocking hints for Blood's scheduler: plain OS threads need none
 #[derive(Clone, Copy, Debug, PartialEq)] pub enum std_rt_BlockKind { Readiness, ContendedMutex, Syscall }

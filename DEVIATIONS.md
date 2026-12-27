@@ -62,7 +62,7 @@ The searching is still bgrep's. These make up for what the replaced parts and Ru
 
 ## Added for speed
 
-These searches are not in bgrep. They are in `src/faster.rs`, and `make plain` builds kgrep without them.
+These are not in bgrep. They are in `src/faster.rs`, and `make plain` builds kgrep without them.
 
 - The text a match must contain is collected for every alphabet; bgrep collects ASCII only. A line without that text
   never reaches the regex engine. (`regex_req_lits_walk`)
@@ -73,6 +73,18 @@ These searches are not in bgrep. They are in `src/faster.rs`, and `make plain` b
 - A pattern made of character classes, such as `\w{5}\s+\w{5}`, first goes through a filter that follows 64 characters at
   a time and picks the lines that may match. bgrep runs its regex engine over all the text, one byte at a time.
   (`bgrep_drive_regex_all`, `bgrep_drive_regex_whole_buf`)
+
+For all searches of folders and large files, whatever the pattern:
+
+- Each thread that searches a folder has its own table of open files. Threads share one by default, and wait for each other
+  whenever they open or close a file. (`own_files`; needs Linux 5.9, and stays shared where that isn't allowed)
+- With several threads, large files in a folder are read. bgrep maps them into memory, which also makes threads wait.
+- One file is searched by up to 8 threads. bgrep uses 4 unless `-j` asks for more. (`bgrep_single_file_workers`)
+- Threads start when there is work for them; bgrep starts all of them first. A thread with several large files left gives
+  half of them to an idle one, also with `-l`, `-t` and other options where bgrep doesn't. (`Crew`, `Share`)
+- The number of processors is asked for once. bgrep reads the container's limits from files several times per run.
+
+One fix: with `-A`, `-B` or `-C` and `--binary`, bgrep loses some `--` lines between files, a different number on every run.
 
 ## Left out
 

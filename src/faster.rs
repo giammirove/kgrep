@@ -5,8 +5,114 @@
 
 use crate::generated::*;
 use crate::rt;
+use crate::runtime::*;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
-const ON: bool = !cfg!(feature = "plain");
+pub const ON: bool = !cfg!(feature = "plain");
+
+thread_local! { static OWN_FILES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+
+/// Gives the calling thread its own table of open files, with only the standard streams and `keep` in it.
+/// Threads share one table by default, and the kernel locks it whenever a file is opened or closed, so
+/// many threads spend much of their time waiting for each other. Files opened from now on can't be used
+/// by other threads. Everything else must be closed: a copy of a pipe that another thread has just opened to
+/// a decompression program would keep that pipe from ever ending.
+pub fn own_files(keep: Option<i32>) {
+    unsafe extern "C" { fn syscall(n: i64, ...) -> i64; }
+    const CLOSE_RANGE: i64 = 436; // the same number on every kind of processor
+    const UNSHARE: u32 = 2;
+    let close = |from: i32, to: u32, flags: u32| unsafe { syscall(CLOSE_RANGE, from as u32, to, flags) } == 0;
+    // Linux before 5.9 doesn't have this. The table then stays shared, which is only slower.
+    if ON && close(keep.map_or(3, |k| k.max(2) + 1), u32::MAX, UNSHARE) {
+        if let Some(k) = keep.filter(|k| *k > 3) { close(3, k as u32 - 1, 0); }
+        OWN_FILES.set(true)
+    }
+}
+pub fn has_own_files() -> bool { ON && OWN_FILES.get() }
+/// For a thread started by one with its own files.
+pub fn inherit_own_files() { OWN_FILES.set(true) }
+
+/// The most threads for one file without `-j`. bgrep uses 4, and 8 with `-j8`. Eight take about 30% less
+/// time for up to a quarter more processor time. More than 8 don't help.
+pub fn threads_for_one_file() -> u64 { if ON { 8 } else { bgrep_PAR_SINGLE_AUTO_MAX } }
+
+/// Threads that search a tree together. It begins with one, and each thread that takes on work starts
+/// another while more work is waiting: a small project is searched before 20 threads have started.
+pub struct Crew { size: u64, started: AtomicU64, hurry: AtomicBool, since: std::time::Instant, running: (std::sync::Mutex<u64>, std::sync::Condvar), work: &'static (dyn Fn(&Crew) + Sync) }
+
+pub fn run_crew<T: Send>(size: u64, work: impl Fn(&Crew) -> T + Sync) -> std_Vec<T> {
+    let results = std::sync::Mutex::new(Vec::new());
+    let each = |crew: &Crew| { let r = work(crew); results.lock().unwrap().push(r) };
+    let each: &(dyn Fn(&Crew) + Sync) = &each;
+    // SAFETY: this function waits for every thread it started, and a panic aborts the process, so
+    // `each`, `crew` and what they borrow outlive the threads.
+    let each = unsafe { std::mem::transmute::<&(dyn Fn(&Crew) + Sync), &'static (dyn Fn(&Crew) + Sync)>(each) };
+    let crew = Crew { size, started: AtomicU64::new(1), hurry: AtomicBool::new(false), since: std::time::Instant::now(), running: Default::default(), work: each };
+    each(&crew);
+    // Only a running thread starts another, so none can start after the count reached zero.
+    let mut n = crew.running.0.lock().unwrap();
+    while *n > 0 { n = crew.running.1.wait(n).unwrap() }
+    drop(n);
+    std_Vec { items: results.into_inner().unwrap() }
+}
+
+/// A directory or a few files take about 15 microseconds, starting a thread five to ten times that.
+const WORK_PER_THREAD: u64 = 16;
+const SHORT: std::time::Duration = std::time::Duration::from_micros(1000);
+
+impl Crew {
+    /// The work is known to be large, so every bit of it deserves a thread.
+    pub fn hurry(&self) { self.hurry.store(true, Relaxed) }
+
+    /// Starts another thread if there is more work than threads. Threads that haven't started count
+    /// as idle ones, so that the others hand out work for them.
+    pub fn grow(&self, live: &std_sync_Atomic<u64>, idle: &std_sync_Atomic<u32>) {
+        let started = self.started.load(Relaxed);
+        if started >= self.size || std_sync_Atomic_load(live, std_sync_Ordering::Relaxed) <= started { return }
+        let enough = std_sync_Atomic_load(live, std_sync_Ordering::Relaxed) >= started * WORK_PER_THREAD;
+        if !enough && !self.hurry.load(Relaxed) && self.since.elapsed() < SHORT { return }
+        if self.started.compare_exchange(started, started + 1, Relaxed, Relaxed).is_err() { return }
+        *self.running.0.lock().unwrap() += 1;
+        // SAFETY: `run_crew` returns only after this thread is done with both.
+        let (crew, idle) = unsafe { (&*(self as *const Crew), &*(idle as *const std_sync_Atomic<u32>)) };
+        std::thread::spawn(move || {
+            own_files(None);
+            std_sync_Atomic_fetch_sub(idle, 1, std_sync_Ordering::AcqRel);
+            (crew.work)(crew);
+            // Notify while holding the lock: `crew` is gone as soon as `run_crew` sees zero.
+            let mut n = crew.running.0.lock().unwrap();
+            *n -= 1;
+            if *n == 0 { crew.running.1.notify_one() }
+        });
+    }
+}
+
+/// Where a batch of files is from, for giving some of them to another thread.
+pub struct Share<'a> { root_id: u32, dir: &'a std_bytes_Bytes, rel_off: u32, follow: bool, since: Option<(std::time::Instant, u64)> }
+
+impl<'a> Share<'a> {
+    pub fn new(root_id: u32, dir: &'a std_bytes_Bytes, rel_off: u32, follow: bool) -> Self { Share { root_id, dir, rel_off, follow, since: None } }
+
+    /// Gives half of the files `i + 1..end` to an idle thread, if there is one and they are likely to
+    /// take longer than handing them over. Otherwise one thread would search a folder with
+    /// several large files alone. Returns the new end.
+    #[inline]
+    pub fn files(&mut self, names: &std_bytes_Bytes, spans: &[walk_RawDirItem], i: u64, end: u64, pool: &bgrep_UnsortedPool, crew: Option<&Crew>) -> u64 {
+        if !ON || end - i < 2 || std_sync_Atomic_load(&pool.idle, std_sync_Ordering::Relaxed) == 0 { return end }
+        let now = std::time::Instant::now();
+        let Some((start, first)) = self.since else { self.since = Some((now, i)); return end };
+        let left = (end - i) as u128;
+        if (now - start).as_nanos() * left < HAND_OVER_NS * (i - first) as u128 { return end }
+        let mid = end - (end - i) / 2;
+        let mut batch = std_Vec { items: vec![] };
+        bgrep_split_unsorted_batches(self.root_id, self.dir, self.rel_off, self.follow, names, &spans[..end as usize], mid, end - mid, &mut batch);
+        std_sync_Atomic_fetch_add(&pool.live, 1, std_sync_Ordering::AcqRel);
+        if std_sync_Channel_send(&pool.ch, batch.items.pop().unwrap()).is_err() { std_sync_Atomic_fetch_sub(&pool.live, 1, std_sync_Ordering::AcqRel); }
+        if let Some(crew) = crew { crew.grow(&pool.live, &pool.idle) }
+        mid
+    }
+}
+const HAND_OVER_NS: u128 = 100_000;
 
 /// Adds a non-ASCII character to the text a match must contain. bgrep collects ASCII only, so
 /// it has nothing to look for in a pattern such as `\w+\s+Холмс\s+\w+` and runs the regex engine
