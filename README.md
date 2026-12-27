@@ -64,6 +64,12 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 - Blood's runtime and standard library had to be replaced in part. [DEVIATIONS.md](DEVIATIONS.md) lists every difference.
 - bgrep is built from the exact commit that was translated. The released bgrep 0.1.9 is older and slower.
 
+## Related work
+
+[heme](https://github.com/mkusaka/heme) ports 20 of Blood's programs to Rust, bgrep among them as `hgrep`. Its
+[notes on Blood and Rust](https://github.com/mkusaka/heme/blob/HEAD/docs/blood-vs-rust.md) come to a similar conclusion,
+"The languages are close", and explain why a plain translation starts out slower.
+
 Made with [Claude Code](https://claude.com/claude-code). Not affiliated with Blood or ripgrep.
 
 ## Licence
