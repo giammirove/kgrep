@@ -145,4 +145,11 @@ unsafe extern "C" { fn signal(n: i32, h: usize) -> usize; fn raise(n: i32) -> i3
 pub fn std_sys_ignore_sigpipe_scoped() -> Result<std_sys_SigpipeGuard, Fail> { Ok(std_sys_SigpipeGuard { old: unsafe { signal(13, 1) } }) }
 pub fn std_sys_SigpipeGuard_restore(g: std_sys_SigpipeGuard) { unsafe { signal(13, g.old); } }
 pub fn std_sys_SigpipeGuard_reraise(g: std_sys_SigpipeGuard) { unsafe { signal(13, g.old); raise(13); } }
+/// Keep freed memory for the next file. By default the system's allocator returns large blocks to the
+/// system at once, and every file searched then pays again for fresh pages.
+pub fn keep_memory() {
+    unsafe extern "C" { fn mallopt(param: i32, value: i32) -> i32; }
+    // SAFETY: called before any other thread starts. M_MMAP_THRESHOLD, M_TRIM_THRESHOLD
+    unsafe { mallopt(-3, 32 << 20); mallopt(-1, 256 << 20); }
+}
 pub fn reset_sigpipe() { unsafe { signal(13, 0); } }

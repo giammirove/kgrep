@@ -5,46 +5,46 @@ The Linux kernel is searched as source, without building it first as the suite a
 
 | Benchmark | bgrep | kgrep | ripgrep |
 |---|--:|--:|--:|
-| linux_literal_default | 61.7 | 59.5 | 79.5 |
-| linux_literal | 61.8 | 60.7 | 82.5 |
-| linux_literal (mmap) | 58.3 | 59.0 | 563.3 |
-| linux_literal_casei | 66.8 | 63.5 | 90.8 |
-| linux_literal_casei (mmap) | 60.9 | 57.8 | 569.2 |
-| linux_re_literal_suffix | 59.3 | 60.3 | 81.6 |
-| linux_word | 62.7 | 57.3 | 82.2 |
-| linux_unicode_greek | 71.4 | 68.4 | 279.6 |
-| linux_unicode_greek_casei | 65.2 | 65.1 | 279.9 |
-| linux_unicode_word | 64.2 | 64.8 | 84.3 |
-| linux_unicode_word (ASCII) | 64.7 | 62.8 | 80.6 |
-| linux_no_literal | 257.8 | 248.9 | 283.0 |
-| linux_no_literal (ASCII) | 253.3 | 250.5 | 277.3 |
-| linux_alternates | 68.3 | 69.6 | 94.5 |
-| linux_alternates_casei | 81.2 | 75.1 | 117.4 |
-| subtitles_en_literal | 89.5 | 81.1 | 199.2 |
-| subtitles_en_literal (no mmap) | 83.3 | 84.3 | 244.9 |
-| subtitles_en_literal (lines) | 90.4 | 91.7 | 270.8 |
-| subtitles_en_literal_casei | 94.6 | 93.4 | 391.7 |
-| subtitles_en_literal_casei (lines) | 98.8 | 98.8 | 458.8 |
-| subtitles_en_literal_word (ASCII) | 94.8 | 92.7 | 268.0 |
-| subtitles_en_literal_word | 93.2 | 88.3 | 267.9 |
-| subtitles_en_alternate (lines) | 113.0 | 108.3 | 451.3 |
-| subtitles_en_alternate | 99.9 | 99.1 | 388.4 |
-| subtitles_en_alternate_casei | 147.0 | 144.0 | 595.7 |
-| subtitles_en_surrounding_words | 91.6 | 92.0 | 271.9 |
-| subtitles_en_surrounding_words (ASCII) | 96.5 | 94.7 | 273.5 |
-| subtitles_en_no_literal | 475.7 | 483.6 | 2360.3 |
-| subtitles_en_no_literal (ASCII) | 479.2 | 468.3 | 2351.6 |
-| subtitles_ru_literal | 79.0 | 72.1 | 163.1 |
-| subtitles_ru_literal (no mmap) | 71.8 | 73.8 | 213.2 |
-| subtitles_ru_literal (lines) | 82.3 | 80.0 | 231.3 |
-| subtitles_ru_literal_casei | 212.0 | 145.9 | 340.9 |
-| subtitles_ru_literal_casei (lines) | 240.1 | 163.0 | 409.4 |
-| subtitles_ru_literal_word (ASCII) | 23631.1 | 30212.7 | 239.6 |
-| subtitles_ru_literal_word | 94.3 | 88.5 | 241.3 |
-| subtitles_ru_alternate (lines) | 575.0 | 557.5 | 484.9 |
-| subtitles_ru_alternate | 545.6 | 518.9 | 419.0 |
-| subtitles_ru_alternate_casei | 5521.2 | 4673.4 | 1624.9 |
-| subtitles_ru_surrounding_words | 2218.4 | 2256.8 | 255.3 |
-| subtitles_ru_no_literal | 1269.8 | 1305.6 | 2670.6 |
-| subtitles_ru_no_literal (ASCII) | 1079.0 | 1126.5 | 2411.8 |
-| **Average speed, ripgrep = 1 (geometric mean, higher is faster)** | **1.84x** | **1.90x** | **1.00x** |
+| linux_literal_default | 69.4 | 63.2 | 80.3 |
+| linux_literal | 61.3 | 61.5 | 83.8 |
+| linux_literal (mmap) | 60.3 | 60.8 | 589.2 |
+| linux_literal_casei | 67.5 | 61.8 | 94.5 |
+| linux_literal_casei (mmap) | 64.1 | 62.3 | 576.1 |
+| linux_re_literal_suffix | 65.8 | 62.6 | 83.7 |
+| linux_word | 63.3 | 63.2 | 83.3 |
+| linux_unicode_greek | 70.9 | 66.0 | 289.1 |
+| linux_unicode_greek_casei | 70.0 | 70.6 | 290.0 |
+| linux_unicode_word | 66.8 | 65.0 | 88.4 |
+| linux_unicode_word (ASCII) | 75.7 | 62.9 | 96.0 |
+| linux_no_literal | 349.4 | 345.5 | 340.4 |
+| linux_no_literal (ASCII) | 332.8 | 323.9 | 336.3 |
+| linux_alternates | 87.6 | 83.7 | 133.6 |
+| linux_alternates_casei | 100.1 | 99.2 | 165.3 |
+| subtitles_en_literal | 90.9 | 87.7 | 210.8 |
+| subtitles_en_literal (no mmap) | 88.5 | 87.8 | 266.5 |
+| subtitles_en_literal (lines) | 99.5 | 97.3 | 286.9 |
+| subtitles_en_literal_casei | 100.3 | 100.0 | 405.3 |
+| subtitles_en_literal_casei (lines) | 109.8 | 123.5 | 477.2 |
+| subtitles_en_literal_word (ASCII) | 101.1 | 101.2 | 279.7 |
+| subtitles_en_literal_word | 95.7 | 96.1 | 282.8 |
+| subtitles_en_alternate (lines) | 117.5 | 124.9 | 459.1 |
+| subtitles_en_alternate | 110.9 | 107.2 | 402.8 |
+| subtitles_en_alternate_casei | 170.9 | 161.6 | 610.9 |
+| subtitles_en_surrounding_words | 99.7 | 97.6 | 285.8 |
+| subtitles_en_surrounding_words (ASCII) | 102.1 | 96.1 | 279.8 |
+| subtitles_en_no_literal | 546.0 | 516.8 | 2462.3 |
+| subtitles_en_no_literal (ASCII) | 522.7 | 506.9 | 2424.5 |
+| subtitles_ru_literal | 81.8 | 76.7 | 165.4 |
+| subtitles_ru_literal (no mmap) | 76.8 | 76.7 | 224.6 |
+| subtitles_ru_literal (lines) | 87.8 | 84.7 | 235.5 |
+| subtitles_ru_literal_casei | 238.4 | 174.3 | 382.7 |
+| subtitles_ru_literal_casei (lines) | 257.3 | 190.0 | 424.3 |
+| subtitles_ru_literal_word (ASCII) | 24696.9 | 21777.4 | 244.8 |
+| subtitles_ru_literal_word | 95.4 | 99.8 | 248.9 |
+| subtitles_ru_alternate (lines) | 622.9 | 590.9 | 473.5 |
+| subtitles_ru_alternate | 564.8 | 542.2 | 416.6 |
+| subtitles_ru_alternate_casei | 5667.5 | 4842.0 | 1582.3 |
+| subtitles_ru_surrounding_words | 2308.5 | 2277.0 | 260.8 |
+| subtitles_ru_no_literal | 1373.1 | 1369.6 | 2588.9 |
+| subtitles_ru_no_literal (ASCII) | 1093.1 | 1135.3 | 2506.3 |
+| **Average speed, ripgrep = 1 (geometric mean, higher is faster)** | **1.79x** | **1.87x** | **1.00x** |

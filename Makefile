@@ -12,8 +12,14 @@ help:
 	@echo "make dist           pack the program for a release, in target/dist"
 	@echo "make clean          delete the build, downloads and test data"
 
+# The C library is linked into the program where the system has it as libc.a: it starts faster and runs on any Linux.
+TARGET := x86_64-unknown-linux-gnu
+STATIC := $(if $(wildcard $(shell cc -print-file-name=libc.a)),-C target-feature=+crt-static)
+
 build:
-	cargo build --release --locked
+	RUSTFLAGS="-C target-cpu=x86-64-v3 $(STATIC)" cargo build --release --locked --target $(TARGET)
+	mkdir -p target/release
+	install -m 755 target/$(TARGET)/release/kgrep target/release/kgrep
 
 bench: build
 	sh scripts/fetch.sh
@@ -40,6 +46,9 @@ dist: build
 	rm -rf target/dist
 	mkdir -p target/dist/kgrep
 	cp target/release/kgrep LICENSE UNICODE-LICENSE.txt THIRD-PARTY-NOTICES.md target/dist/kgrep/
+	[ -n "$(STATIC)" ] || { echo "a release needs the static C library, libc.a" >&2; exit 1; }
+	cp licenses/GLIBC.txt target/dist/kgrep/
+	[ ! -f /usr/share/common-licenses/LGPL-2.1 ] || cp /usr/share/common-licenses/LGPL-2.1 target/dist/kgrep/
 	python3 scripts/licenses.py target/dist/kgrep/crates
 	cd target/dist && tar --owner=0 --group=0 --numeric-owner -czf kgrep-x86_64-linux.tar.gz kgrep && sha256sum kgrep-x86_64-linux.tar.gz > kgrep-x86_64-linux.tar.gz.sha256
 

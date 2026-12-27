@@ -58894,6 +58894,14 @@ pub fn regex_pike_accel_active(mut prog: &regex_PikeProg, mut len: u64, mut nslo
 }
 pub fn regex_pike_ensure_work(mut prog: &regex_PikeProg, w: &mut regex_PikeWork, mut nslots: u64) {
 let mut nops: u64 = ((*prog).ops.len() as u64);
+rt::buf_apart(&mut (*w).seen, nops);
+rt::buf_apart(&mut (*w).nxt_seen, nops);
+rt::buf_apart(&mut (*w).stack_pc, 0u64);
+rt::buf_apart(&mut (*w).raw_cur_pc, 0u64);
+rt::buf_apart(&mut (*w).raw_cur_cap, 0u64);
+rt::buf_apart(&mut (*w).raw_nxt_pc, 0u64);
+rt::buf_apart(&mut (*w).raw_nxt_cap, 0u64);
+rt::buf_apart(&mut (*w).best_slots, nslots);
 if (((*w).seen.len() as u64) < nops) {
 { let a1_1 = (nops - ((*w).seen.len() as u64)); std_buf_reserve(&mut (*w).seen, a1_1) };
 };
@@ -58938,7 +58946,7 @@ let mut id: u32 = (slen as u32);
 };
 (*ccap)
 }
-#[inline]
+#[inline(always)]
 pub fn regex_pike_pop_pc(w: &mut regex_PikeWork, ccap: &mut u32, clen: &mut u64) -> u32 {
 while (((*w).stack_pc.len() as u64) > 0u64) {
 let mut top: u32 = rt::buf_pop(&mut (*w).stack_pc);
@@ -58953,7 +58961,7 @@ if (((*w).undo_slot.len() as u64) < (*clen)) {
 };
 regex_PIKE_UNDO_TAG
 }
-#[inline]
+#[inline(always)]
 pub fn regex_pike_push_next(w: &mut regex_PikeWork, mut to: u32, mut ngen: u32, mut nslots: u64, mut lo: u64, ccap: &mut u32, clen: &mut u64, mut at: u64) {
 let mut tou: u64 = (to as u64);
 if (rt::buf_get(&(*w).nxt_seen, tou) == ngen) {
@@ -59151,7 +59159,7 @@ rt::buf_truncate(&mut (*w).saves, 0u64);
 (*w).best_end = regex_PIKE_UNSET;
 };
 }
-#[inline]
+#[inline(always)]
 pub fn regex_pike_finish_step(w: &mut regex_PikeWork, mut nslots: u64, mut matched: bool, mut anchored: bool, mut nops: u64) -> bool {
 if (((*w).raw_nxt_pc.len() as u64) == 0u64) && (matched || anchored) {
 return true;

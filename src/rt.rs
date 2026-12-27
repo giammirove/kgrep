@@ -24,6 +24,9 @@ ld! { load_u16_le u16, 2; load_u32_le u32, 4; load_u64_le u64, 8; }
 #[inline] pub fn find_byte(d: &[u8], from: u64, to: u64, c: u8) -> u64 { d[from as usize..to as usize].iter().position(|&b| b == c).map_or(to, |i| from + i as u64) }
 // Compiler intrinsics that Blood's own std is written on. Bounds are checked, as in Blood.
 pub fn buf_new<T>() -> Vec<T> { Vec::new() }
+/// Room for `n` items and 128 bytes more. Threads write these buffers all the time, and the system's allocator
+/// may put two threads' buffers side by side. On one cache line, each write would stall the other thread.
+pub fn buf_apart<T>(b: &mut Vec<T>, n: u64) { if b.capacity() == 0 { b.reserve_exact(n as usize + 128 / size_of::<T>() as usize) } }
 pub fn buf_filled<T: Clone>(n: u64, x: T) -> Vec<T> { vec![x; n as usize] }
 pub fn buf_len<T>(b: &Vec<T>) -> u64 { b.len() as u64 }
 #[inline(always)] pub fn buf_get<T: Clone>(b: &Vec<T>, i: u64) -> T { b[i as usize].clone() }

@@ -12,8 +12,8 @@ function by function. If Blood were the reason, the translation would be slower.
 
 | Speed compared with ripgrep (higher is faster) | ripgrep (Rust) | bgrep (Blood) | kgrep (Rust) |
 |---|--:|--:|--:|
-| 13 searches, `make bench` | 1.00x | 1.94x | **1.99x** |
-| ripgrep's own benchmark suite, 42 commands, `make suite` | 1.00x | 1.84x | **1.90x** |
+| 13 searches, `make bench` | 1.00x | 1.92x | **2.11x** |
+| ripgrep's own benchmark suite, 42 commands, `make suite` | 1.00x | 1.79x | **1.87x** |
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
 All results: [the project page](https://giammirove.github.io/kgrep/) and [ripgrep's suite](docs/suite.md).
@@ -25,8 +25,8 @@ curl -fsSL https://raw.githubusercontent.com/giammirove/kgrep/main/scripts/insta
 ```
 
 This puts the [latest release](https://github.com/giammirove/kgrep/releases) in `~/.local/bin`, after checking its
-checksum. Set `KGREP_INSTALL_DIR` for another folder. It needs Linux on an x86-64 processor with AVX2, and glibc 2.35
-or later. kgrep takes ripgrep's options: `kgrep -i todo src/`.
+checksum. Set `KGREP_INSTALL_DIR` for another folder. It needs Linux on an x86-64 processor with AVX2.
+kgrep takes ripgrep's options: `kgrep -i todo src/`.
 
 ## Run the benchmark
 
@@ -56,8 +56,10 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 
 ## What this does and doesn't show
 
-- bgrep isn't always faster than ripgrep. In 5 of the suite's 42 commands, all on Russian text, ripgrep wins. In the
-  worst one it takes 0.24 seconds, bgrep 24 and kgrep 30. kgrep has bgrep's algorithms, so it has their weak spots too.
+- bgrep isn't always faster than ripgrep. ripgrep wins 6 of the suite's 42 commands: 5 on Russian text, and one near
+  tie. In the worst one it takes 0.24 seconds, bgrep 25 and kgrep 22. kgrep has bgrep's algorithms, so it has their weak spots too.
+- Much of the speed comes from using more cores: bgrep and kgrep split one large file between threads, and ripgrep doesn't.
+  On one thread, a large file takes about the same time in all three.
 - It is one program on one machine. It says nothing about Blood in general, or about how pleasant either language is.
 - The Rust is not idiomatic. `src/generated.rs` was made by a translator (not included here) and is not meant to be read.
 - The Rust needed `unsafe` to skip bounds checks in places where Blood's compiled code has none.

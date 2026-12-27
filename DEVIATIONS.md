@@ -10,7 +10,7 @@ direct translation. Apart from the additions at the end, `src/generated.rs` is n
 |---|---|---|
 | fiber scheduler and thread pool | operating-system threads, reused | output order between files can differ, as it does between two runs of bgrep |
 | mutex, channel, atomics, cancel token | Rust's standard library | none known; a cancel token (1 byte) is never freed |
-| memory allocator | the system allocator | memory use and timing |
+| memory allocator | the system allocator, told to keep freed memory (`keep_memory`) | memory use and timing |
 | `buf<T>`, system calls, clock, arguments, SIGPIPE | `Vec<T>`, libc, Rust's standard library | arguments or environment text that is not UTF-8 goes through Rust's conversion |
 | SIMD, CRC-32 and base64 built-ins of the compiler | the same CPU instructions, or plain Rust | none known; unit-tested |
 | `str`: static, inline to 23 bytes, or heap | `compact_str`: static, inline to 24 bytes, or heap | none |
@@ -49,6 +49,16 @@ The second commit of this repository shows exactly what was added to the transla
 
 Known differences from ripgrep in these: `--stop-on-nonmatch -v` stops at the first line that isn't printed, as
 ripgrep's manual says, while ripgrep itself may go on. `--files` with `-` as a path is an error, as in bgrep.
+
+## Changed for speed
+
+The searching is still bgrep's. These make up for what the replaced parts and Rust's compiler do differently:
+
+- The regex engine's buffers get 128 spare bytes (`buf_apart`). Blood's allocator keeps threads apart. The system's may
+  put two threads' buffers on one cache line, and then each write stalls the other thread.
+- Freed memory is kept for the next file instead of going back to the system.
+- Three small functions that Blood's compiler inlines are marked `#[inline(always)]`.
+- `make build` links the C library into the program if the system has it as `libc.a`. That makes startup faster.
 
 ## Left out
 

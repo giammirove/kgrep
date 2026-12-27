@@ -1,0 +1,9 @@
+The kgrep program in this archive contains parts of the GNU C Library (glibc), which is
+Copyright (C) Free Software Foundation, Inc. and licensed under the GNU Lesser General Public
+License, version 2.1 or later: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+It comes unchanged from the package libc6-dev of Ubuntu 22.04, whose source is at
+https://launchpad.net/ubuntu/jammy/+source/glibc
+
+kgrep's complete source is at https://github.com/giammirove/kgrep. To use another version of
+glibc, build it on a system that has that version: make build

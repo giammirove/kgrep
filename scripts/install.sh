@@ -33,7 +33,7 @@ main() {
 	curl -fsSL --retry 3 -o "$tmp/$file.sha256" "$url/$file.sha256" || fail "the checksum download failed"
 	(cd "$tmp" && sha256sum -c "$file.sha256" >/dev/null 2>&1) || fail "the checksum doesn't match, nothing was installed"
 	tar -xzf "$tmp/$file" -C "$tmp"
-	version=$("$tmp/kgrep/kgrep" --version) || fail "the program doesn't start here (it needs glibc 2.35 or later), nothing was installed"
+	version=$("$tmp/kgrep/kgrep" --version) || fail "the program doesn't start here, nothing was installed"
 
 	mkdir -p "$dir"
 	# Copy next to the target first, so a running kgrep is replaced in one step.

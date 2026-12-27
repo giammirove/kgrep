@@ -42,7 +42,7 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 </details>
 
 <h2 id="suite">ripgrep's own benchmark suite</h2>
-<p class="note">The 42 commands ripgrep's author wrote to compare search tools, unmodified. On Russian text, ripgrep wins five of them. "casei" means ignoring case.</p>
+<p class="note">The 42 commands ripgrep's author wrote to compare search tools, unmodified. ripgrep wins six of them, five on Russian text. "casei" means ignoring case.</p>
 <div class="facts" id="suite-facts"></div>
 <div class="legend"><span><i class="ref"></i>ripgrep (Rust)</span><span><i style="background:var(--s2)"></i>bgrep (Blood)</span><span><i style="background:var(--s1)"></i>kgrep (same code, Rust)</span></div>
 <div id="suite-chart"></div>
@@ -53,7 +53,8 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 
 <h2>What this does and doesn't show</h2>
 <ul>
-<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 5 of the 42 commands, all on Russian text. In the worst one it takes 0.24 seconds, bgrep 24 and kgrep 30.</li>
+<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 6 of the 42 commands: 5 on Russian text, and one near tie. In the worst one it takes 0.24 seconds, bgrep 25 and kgrep 22.</li>
+<li><strong>Much of the speed comes from using more cores.</strong> bgrep and kgrep split one large file between threads, and ripgrep doesn't. On one thread, a large file takes about the same time in all three.</li>
 <li><strong>It covers one program.</strong> It says nothing about Blood's other benchmarks.</li>
 <li><strong>Rust needed help.</strong> Blood's compiler proved many bounds checks unnecessary that Rust's kept. The port skips those with <code>unsafe</code>, only where Blood's compiled code has none either. Before that, gzip searches ran about 40% more instructions than bgrep.</li>
 <li><strong>It isn't 100% the same code.</strong> Blood's thread scheduler, memory allocator, system layer and sorts are replaced by Rust ones. <a href="https://github.com/giammirove/kgrep/blob/main/DEVIATIONS.md">Every known difference is listed.</a></li>
