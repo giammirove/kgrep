@@ -2388,7 +2388,7 @@ return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep
 };
 let mut attr = &(*&(*rest)[0u64 as usize..c2 as usize]);
 let mut arg = &(*&(*rest)[(c2 + 1u64) as usize..((*rest).len() as u64) as usize]);
-if ((((*arg).len() as u64) == 0u64) || (std_bytes_find_byte((*arg).as_bytes(), 0u64, ((*arg).len() as u64), 58_u8) < ((*arg).len() as u64))) {
+if ((((*arg).len() as u64) == 0u64) && !(&(*attr) == "style") || (std_bytes_find_byte((*arg).as_bytes(), 0u64, ((*arg).len() as u64), 58_u8) < ((*arg).len() as u64))) {
 return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep: error parsing flag --colors: unrecognized color spec '{}'", &(*raw_spec)))));
 };
 if (&(*attr) == "fg") {
@@ -2413,7 +2413,7 @@ if (&(*arg) == "bold") {
 } else if (&(*arg) == "noitalic") {
 (*spec).italic = false;
 } else {
-return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep: error parsing flag --colors: unrecognized style attribute '{}'", &(*arg)))));
+return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep: error parsing flag --colors: unrecognized style attribute '{}'. Choose from: nobold, bold, nointense, intense, nounderline, underline, noitalic, italic.", &(*arg)))));
 };
 } else {
 return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep: error parsing flag --colors: unrecognized attribute '{}'", &(*attr)))));
@@ -2800,7 +2800,7 @@ return Err(Fail::bgrep_Fault(bgrep_usage_err(compact_str::format_compact!("bgrep
 })
 }
 pub fn bgrep_hyperlink_value(mut text: &str) -> Result<bgrep_HyperlinkFormat, Fail> {
-Ok(if (&(*text) == "none") {
+Ok(if (&(*text) == "none") || (*text).is_empty() {
 bgrep_HyperlinkFormat::None
 } else if (((((((&(*text) == "default") || (&(*text) == "file")) || (&(*text) == "grep+")) || (&(*text) == "kitty")) || (&(*text) == "vscode")) || (&(*text) == "vscode-insiders")) || std_text_starts_with(&(*text), "file://")) {
 bgrep_HyperlinkFormat::Default
@@ -2888,7 +2888,7 @@ let mut parts: std_text_Pair = (match (std_text_split_once(&(*body), "\n\n")).ma
 parts.before
 }
 pub fn bgrep_cli_spec() -> cli_Spec {
-cli_with_version(cli_describe::<bgrep_BgrepCli>("bgrep"), &bgrep_VERSION_TEXT)
+cli_with_version(cli_describe::<bgrep_BgrepCli>("kgrep"), &bgrep_VERSION_TEXT)
 }
 pub fn bgrep_short_flag_takes_value(mut spec: &cli_Spec, mut b: u8) -> bool {
 let mut tok: [u8; (2u64) as usize] = [b'-', b];
@@ -3853,9 +3853,9 @@ o.implicit_root = true;
 Ok(o)
 }
 pub const bgrep_VERSION_TRIPLE_K: Str = Str::const_new("0.1.9"); pub static bgrep_VERSION_TRIPLE: Str = bgrep_VERSION_TRIPLE_K;
-pub const bgrep_VERSION_TEXT_K: Str = Str::const_new("bgrep 0.1.9"); pub static bgrep_VERSION_TEXT: Str = bgrep_VERSION_TEXT_K;
-pub const bgrep_USAGE_LINE_K: Str = Str::const_new("usage: bgrep [OPTIONS] PATTERN [PATH ...]"); pub static bgrep_USAGE_LINE: Str = bgrep_USAGE_LINE_K;
-pub const bgrep_HELP_TEXT_K: Str = Str::const_new("Recursive line-oriented searcher written in Blood.\n\nUSAGE:\n  bgrep [OPTIONS] PATTERN [PATH ...]\n  bgrep [OPTIONS] -e PATTERN ... [PATH ...]\n  bgrep --files [PATH ...]\n\nSEARCH OPTIONS:\n  -e, --regexp PATTERN        Pattern to search for (may repeat)\n  -f, --file FILE             Search for patterns from FILE, one per line\n  -F, --fixed-strings         Treat patterns as literal strings\n  -U, --multiline             Enable matching across multiple lines\n      --no-multiline          Disable matching across multiple lines\n      --multiline-dotall      Allow '.' to match newlines when -U is enabled\n      --no-multiline-dotall   Disallow '.' matching newlines when -U is enabled\n  -P, --pcre2                 Enable PCRE2 syntax (lookarounds, backreferences)\n      --no-pcre2              Disable PCRE2 syntax\n      --auto-hybrid-regex     Use PCRE2 only when the pattern requires it\n      --engine ENGINE         Select regex engine: default, pcre2, or auto\n      --no-unicode            Disable Unicode mode (ASCII \\w, \\d, \\s, \\b and case folding)\n      --no-pcre2-unicode      Disable Unicode globally across engines\n      --unicode               Enable Unicode mode (default)\n      --pcre2-unicode         Enable Unicode mode across engines (default; shared with --unicode)\n  -i, --ignore-case           Case-insensitive search (Unicode simple folding)\n  -s, --case-sensitive        Case-sensitive search (default)\n  -S, --smart-case            Case-insensitive if pattern has no uppercase\n  -v, --invert-match          Select non-matching lines\n  -w, --word-regexp           Match whole words only (Unicode word boundaries)\n  -x, --line-regexp           Only show matches surrounded by line boundaries\n  -a, --text                  Search binary files as if they were text\n      --binary                Search binary files (print notice, no raw bytes)\n  -z, --search-zip            Search compressed files (gzip, bzip2, xz, lz4, zstd)\n      --no-search-zip         Don't search compressed files\n  -m, --max-count NUM         Limit matching lines per file\n  -j, --threads NUM           Number of worker threads (0 = auto)\n      --sort MODE             Sort ascending: none (default), path, modified, accessed, created\n      --sortr MODE            Sort descending: none, path, modified, accessed, created\n      --sort-files            Alias for --sort path\n      --no-sort-files         Disable result sorting (default)\n      --no-config             Never read configuration files\n      --cache / --no-cache    Reuse persistent search cache (opt-in; BGREP_CACHE=1)\n      --mmap / --no-mmap      Check a named file for NUL as ripgrep's mmap or read buffer does\n\nFILTER OPTIONS:\n  -d, --max-depth NUM         Limit directory traversal depth\n      --maxdepth NUM          Alias for --max-depth\n  -L, --follow                Follow symbolic links (with cycle detection)\n      --no-follow             Don't follow symbolic links\n      --max-filesize SIZE     Skip walked files larger than SIZE (K/M/G suffix)\n  -g, --glob GLOB             Include or exclude paths matching GLOB\n  -G, --glob-not GLOB         Exclude paths matching GLOB (same as -g '!GLOB'; -G '!GLOB' includes)\n      --iglob GLOB            Case-insensitive include/exclude GLOB\n      --glob-case-insensitive Process all glob patterns case insensitively\n      --no-glob-case-insensitive\n                              Restore case-sensitive glob matching (default)\n      --ignore-file PATH      Load additional gitignore-format rules from PATH\n      --ignore-file-case-insensitive\n                              Match ignore-file globs case insensitively\n      --no-ignore-dot         Don't read .ignore files\n      --no-ignore-global      Don't read the global gitignore\n      --no-ignore-exclude     Don't read .git/info/exclude\n      --no-ignore-files       Don't read any --ignore-file\n      --one-file-system       Don't cross file system boundaries\n      --require-git           Only respect ignore files inside git repositories (default)\n  -t, --type TYPE             Only search files matching TYPE (repeatable)\n  -T, --type-not TYPE         Exclude files matching TYPE (repeatable)\n      --type-add SPEC         Add a new glob for a file type (NAME:GLOB)\n      --type-clear TYPE       Clear all globs previously defined for TYPE\n      --type-list             Print all built-in file types and exit 0\n  -E, --encoding ENC          Text encoding: auto, none, utf-8, utf-16, utf-16le,\n                              utf-16be, latin1, iso-8859-1, windows-1252, cp1252\n      --no-encoding           Reset encoding to auto (default)\n  -., --hidden                Search hidden files and directories\n      --no-hidden             Don't search hidden files and directories\n      --no-ignore             Ignore .gitignore and .ignore files\n      --no-ignore-vcs         Ignore .gitignore/.git/info/exclude (keep .ignore)\n      --no-ignore-parent      Don't respect ignore files in parent directories\n      --no-require-git        Respect .gitignore files even outside a git repository\n  -u, --unrestricted          Reduce filtering (-u no-ignore, -uu hidden, -uuu binary)\n\nOUTPUT OPTIONS:\n  -c, --count                 Print matching line count per file\n      --count-matches         Print individual match count per file\n      --include-zero          Print 0 counts under -c/--count-matches\n      --no-include-zero       Omit 0 counts under -c/--count-matches\n  -l, --files-with-matches    Print paths with at least one match\n      --files-without-match   Print paths with no matches\n      --files                 Print each file that would be searched\n      --json                  Emit ripgrep-compatible JSON Lines\n  -o, --only-matching         Print each matching span on its own line\n  -r, --replace TEXT          Replace matches with TEXT ($0, $1, ${name}, $$)\n  -q, --quiet                 Suppress match/path output; exit 0 on first match (--stats/--json\n                              scan all and print summary unless -m 0 or zero total patterns from\n                              -f without -v; --files --stats still scans and prints no summary)\n  -p, --pretty                Alias for --color always --heading --line-number\n      --heading               Print file path heading above matches (TTY default)\n      --no-heading            Print file path on every matching line\n  -H, --with-filename         Print file path prefix\n  -I, --no-filename           Suppress file path prefix\n  -n, --line-number           Print 1-based line numbers (TTY default)\n  -N, --no-line-number        Suppress line numbers\n      --column                Print 1-based column number (implies -n)\n      --no-column             Suppress column numbers\n      --vimgrep               Print path:line:col:text once per match\n      --stats                 Print summary search statistics\n      --passthru              Print both matching and non-matching lines\n      --crlf                  Treat CRLF (\\r\\n) as line terminator\n      --no-crlf               Disable CRLF handling without overriding --null-data (rg 16.0.0)\n  -b, --byte-offset           Print 0-based byte offset for each line or match\n      --no-byte-offset        Suppress byte offsets\n  -0, --null                  Terminate/separate file paths with NUL bytes\n      --null-data             Use NUL as the line terminator instead of newline\n      --path-separator SEP    Replace '/' in printed paths with SEP\n  -M, --max-columns NUM       Omit lines longer than NUM bytes (0 disables)\n      --max-columns-preview   Print a preview for lines exceeding --max-columns\n      --no-max-columns-preview\n                              Omit previews for lines exceeding --max-columns\n  -A, --after-context NUM     Print NUM lines after each match\n  -B, --before-context NUM    Print NUM lines before each match\n  -C, --context NUM           Print NUM lines before and after each match\n      --trim                  Trim leading ASCII whitespace on printed lines\n      --context-separator SEP Print SEP between non-adjacent context groups\n      --no-context-separator  Omit the context group separator\n      --color WHEN            never, always, auto, or ansi\n      --colors SPEC           Set path, line, column, match, or highlight colors\n      --line-buffered         Flush stdout after each output chunk\n      --block-buffered        Buffer stdout in 64 KiB blocks\n      --field-match-separator SEP\n      --field-context-separator SEP\n      --hyperlink-format FMT  none, default (OSC-8 file:// paths), or a terminal's target\n      --no-messages           Suppress file error messages\n  -h, --help                  Print this help message and exit 0\n  -V, --version               Print version and exit 0"); pub static bgrep_HELP_TEXT: Str = bgrep_HELP_TEXT_K;
+pub const bgrep_VERSION_TEXT_K: Str = Str::const_new(concat!("kgrep ", env!("CARGO_PKG_VERSION"), " (bgrep 0.1.9)")); pub static bgrep_VERSION_TEXT: Str = bgrep_VERSION_TEXT_K;
+pub const bgrep_USAGE_LINE_K: Str = Str::const_new("usage: kgrep [OPTIONS] PATTERN [PATH ...]"); pub static bgrep_USAGE_LINE: Str = bgrep_USAGE_LINE_K;
+pub const bgrep_HELP_TEXT_K: Str = Str::const_new("Recursive line-oriented searcher: bgrep, translated from Blood to Rust.\n\nUSAGE:\n  kgrep [OPTIONS] PATTERN [PATH ...]\n  kgrep [OPTIONS] -e PATTERN ... [PATH ...]\n  kgrep --files [PATH ...]\n\nSEARCH OPTIONS:\n  -e, --regexp PATTERN        Pattern to search for (may repeat)\n  -f, --file FILE             Search for patterns from FILE, one per line\n  -F, --fixed-strings         Treat patterns as literal strings\n  -U, --multiline             Enable matching across multiple lines\n      --no-multiline          Disable matching across multiple lines\n      --multiline-dotall      Allow '.' to match newlines when -U is enabled\n      --no-multiline-dotall   Disallow '.' matching newlines when -U is enabled\n  -P, --pcre2                 Enable PCRE2 syntax (lookarounds, backreferences)\n      --no-pcre2              Disable PCRE2 syntax\n      --auto-hybrid-regex     Use PCRE2 only when the pattern requires it\n      --engine ENGINE         Select regex engine: default, pcre2, or auto\n      --no-unicode            Disable Unicode mode (ASCII \\w, \\d, \\s, \\b and case folding)\n      --no-pcre2-unicode      Disable Unicode globally across engines\n      --unicode               Enable Unicode mode (default)\n      --pcre2-unicode         Enable Unicode mode across engines (default; shared with --unicode)\n  -i, --ignore-case           Case-insensitive search (Unicode simple folding)\n  -s, --case-sensitive        Case-sensitive search (default)\n  -S, --smart-case            Case-insensitive if pattern has no uppercase\n  -v, --invert-match          Select non-matching lines\n  -w, --word-regexp           Match whole words only (Unicode word boundaries)\n  -x, --line-regexp           Only show matches surrounded by line boundaries\n  -a, --text                  Search binary files as if they were text\n      --binary                Search binary files (print notice, no raw bytes)\n  -z, --search-zip            Search compressed files (gzip, bzip2, xz, lz4, zstd)\n      --no-search-zip         Don't search compressed files\n  -m, --max-count NUM         Limit matching lines per file\n  -j, --threads NUM           Number of worker threads (0 = auto)\n      --sort MODE             Sort ascending: none (default), path, modified, accessed, created\n      --sortr MODE            Sort descending: none, path, modified, accessed, created\n      --sort-files            Alias for --sort path\n      --no-sort-files         Disable result sorting (default)\n      --no-config             Never read configuration files\n      --cache / --no-cache    Reuse persistent search cache (opt-in; BGREP_CACHE=1)\n      --mmap / --no-mmap      Check a named file for NUL as ripgrep's mmap or read buffer does\n\nFILTER OPTIONS:\n  -d, --max-depth NUM         Limit directory traversal depth\n      --maxdepth NUM          Alias for --max-depth\n  -L, --follow                Follow symbolic links (with cycle detection)\n      --no-follow             Don't follow symbolic links\n      --max-filesize SIZE     Skip walked files larger than SIZE (K/M/G suffix)\n  -g, --glob GLOB             Include or exclude paths matching GLOB\n  -G, --glob-not GLOB         Exclude paths matching GLOB (same as -g '!GLOB'; -G '!GLOB' includes)\n      --iglob GLOB            Case-insensitive include/exclude GLOB\n      --glob-case-insensitive Process all glob patterns case insensitively\n      --no-glob-case-insensitive\n                              Restore case-sensitive glob matching (default)\n      --ignore-file PATH      Load additional gitignore-format rules from PATH\n      --ignore-file-case-insensitive\n                              Match ignore-file globs case insensitively\n      --no-ignore-dot         Don't read .ignore files\n      --no-ignore-global      Don't read the global gitignore\n      --no-ignore-exclude     Don't read .git/info/exclude\n      --no-ignore-files       Don't read any --ignore-file\n      --one-file-system       Don't cross file system boundaries\n      --require-git           Only respect ignore files inside git repositories (default)\n  -t, --type TYPE             Only search files matching TYPE (repeatable)\n  -T, --type-not TYPE         Exclude files matching TYPE (repeatable)\n      --type-add SPEC         Add a new glob for a file type (NAME:GLOB)\n      --type-clear TYPE       Clear all globs previously defined for TYPE\n      --type-list             Print all built-in file types and exit 0\n  -E, --encoding ENC          Text encoding: auto, none, utf-8, utf-16, utf-16le,\n                              utf-16be, latin1, iso-8859-1, windows-1252, cp1252\n      --no-encoding           Reset encoding to auto (default)\n  -., --hidden                Search hidden files and directories\n      --no-hidden             Don't search hidden files and directories\n      --no-ignore             Ignore .gitignore and .ignore files\n      --no-ignore-vcs         Ignore .gitignore/.git/info/exclude (keep .ignore)\n      --no-ignore-parent      Don't respect ignore files in parent directories\n      --no-require-git        Respect .gitignore files even outside a git repository\n  -u, --unrestricted          Reduce filtering (-u no-ignore, -uu hidden, -uuu binary)\n\nOUTPUT OPTIONS:\n  -c, --count                 Print matching line count per file\n      --count-matches         Print individual match count per file\n      --include-zero          Print 0 counts under -c/--count-matches\n      --no-include-zero       Omit 0 counts under -c/--count-matches\n  -l, --files-with-matches    Print paths with at least one match\n      --files-without-match   Print paths with no matches\n      --files                 Print each file that would be searched\n      --json                  Emit ripgrep-compatible JSON Lines\n  -o, --only-matching         Print each matching span on its own line\n  -r, --replace TEXT          Replace matches with TEXT ($0, $1, ${name}, $$)\n  -q, --quiet                 Suppress match/path output; exit 0 on first match (--stats/--json\n                              scan all and print summary unless -m 0 or zero total patterns from\n                              -f without -v; --files --stats still scans and prints no summary)\n  -p, --pretty                Alias for --color always --heading --line-number\n      --heading               Print file path heading above matches (TTY default)\n      --no-heading            Print file path on every matching line\n  -H, --with-filename         Print file path prefix\n  -I, --no-filename           Suppress file path prefix\n  -n, --line-number           Print 1-based line numbers (TTY default)\n  -N, --no-line-number        Suppress line numbers\n      --column                Print 1-based column number (implies -n)\n      --no-column             Suppress column numbers\n      --vimgrep               Print path:line:col:text once per match\n      --stats                 Print summary search statistics\n      --passthru              Print both matching and non-matching lines\n      --crlf                  Treat CRLF (\\r\\n) as line terminator\n      --no-crlf               Disable CRLF handling without overriding --null-data (rg 16.0.0)\n  -b, --byte-offset           Print 0-based byte offset for each line or match\n      --no-byte-offset        Suppress byte offsets\n  -0, --null                  Terminate/separate file paths with NUL bytes\n      --null-data             Use NUL as the line terminator instead of newline\n      --path-separator SEP    Replace '/' in printed paths with SEP\n  -M, --max-columns NUM       Omit lines longer than NUM bytes (0 disables)\n      --max-columns-preview   Print a preview for lines exceeding --max-columns\n      --no-max-columns-preview\n                              Omit previews for lines exceeding --max-columns\n  -A, --after-context NUM     Print NUM lines after each match\n  -B, --before-context NUM    Print NUM lines before each match\n  -C, --context NUM           Print NUM lines before and after each match\n      --trim                  Trim leading ASCII whitespace on printed lines\n      --context-separator SEP Print SEP between non-adjacent context groups\n      --no-context-separator  Omit the context group separator\n      --color WHEN            never, always, auto, or ansi\n      --colors SPEC           Set path, line, column, match, or highlight colors\n      --line-buffered         Flush stdout after each output chunk\n      --block-buffered        Buffer stdout in 64 KiB blocks\n      --field-match-separator SEP\n      --field-context-separator SEP\n      --hyperlink-format FMT  none, default (OSC-8 file:// paths), or a terminal's target\n      --no-messages           Suppress file error messages\n  -h, --help                  Print this help message and exit 0\n  -V, --version               Print version and exit 0\n\nNOT IN BGREP:\n  --in FILE, --in0 FILE       Search the paths listed in FILE (one per line, or NUL-separated)\n  --max-bytes N               Search only the first N bytes of each file\n  --stop-on-nonmatch          Stop at the first non-matching line after a match\n  --pre COMMAND               Search the output of COMMAND for each file\n  --pre-glob GLOB             Only use --pre for files matching GLOB\n  --debug                     Show which files are skipped"); pub static bgrep_HELP_TEXT: Str = bgrep_HELP_TEXT_K;
 pub fn bgrep_help_text() -> Str {
 compact_str::format_compact!("{}\n{}", &bgrep_VERSION_TEXT, &bgrep_HELP_TEXT)
 }
@@ -6477,6 +6477,7 @@ bgrep_search_huge_bom(path, &(*opts), &(*e), tc, &fd, size, origin, &mut (*scrat
 })
 }
 pub fn bgrep_search_stdin(mut opts: &bgrep_Options, mut e: &bgrep_Engine, mut color: bool, scratch: &mut std_bytes_Bytes, sink: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx, mut sink_mode: bgrep_SinkMode) -> Result<bgrep_FileHit, Fail> {
+crate::ripgrep::swap_stdin();
 let mut path: &[u8] = "<stdin>".as_bytes();
 let mut shape: bgrep_Shape = bgrep_file_shape(&(*opts));
 let mut paint: bgrep_Paint = bgrep_make_paint(path, &(*opts), color, shape);
@@ -14210,7 +14211,7 @@ pub struct bgrep_RunResult { pub matched: bool, pub had_error: bool, pub quiet: 
 pub fn bgrep_exit_code_for(mut res: bgrep_RunResult) -> u8 {
 if res.quiet && res.matched {
 0_u8
-} else if res.had_error {
+} else if (res.had_error || crate::ripgrep::failed()) {
 2_u8
 } else if res.matched {
 0_u8
@@ -14448,8 +14449,8 @@ bgrep_flush(&mut (*sink))?;
 if (*opts).implicit_root && !(matches!(&(*opts).mode, bgrep_Mode::Files)) && ((*totals).searches == 0u64) {
 out.had_error = true;
 if !((*opts).no_messages) {
-std_sys_Stdio_eprintln("bgrep: No files were searched, which means bgrep probably applied a filter you didn't expect.
-Try running with --no-ignore or --hidden.");
+std_sys_Stdio_eprintln("bgrep: No files were searched, which means ripgrep probably applied a filter you didn't expect.
+Running with --debug will show why files are being skipped.");
 };
 };
 if (*status).had_error {
@@ -14460,7 +14461,9 @@ Ok(out)
 pub fn bgrep_run_with_raw_args(mut raw_words: &std_Vec<std_bytes_Bytes>) -> Result<bgrep_RunResult, Fail> {
 bgrep_check_argv_utf8_cli(&(*raw_words).items[..], rt::target_os())?;
 let mut eff_argv: std_Vec<std_bytes_Bytes> = bgrep_expand_config_argv_bytes(&(*raw_words).items[..]);
+let (mut eff_argv, mut extra) = crate::ripgrep::extract(eff_argv)?;
 let mut opts: bgrep_Options = bgrep_parse_argv_bytes(&eff_argv.items[..])?;
+crate::ripgrep::apply(&mut opts, extra)?;
 let mut used_stdin_patterns: bool = if (std_Vec_len(&opts.pattern_files) > 0u64) {
 bgrep_load_pattern_files(&mut opts)?
 } else {
@@ -14474,8 +14477,11 @@ rt::now_ns()
 } else {
 0u64
 };
+crate::ripgrep::group_patterns(&mut opts);
+if !(matches!(&opts.mode, bgrep_Mode::Files)) { crate::ripgrep::reject_nul(&opts.patterns.items[..], &opts)?; };
 let mut e: bgrep_Engine = bgrep_Engine_new(&opts)?;
 bgrep_normalize_multiline(&mut opts);
+crate::ripgrep::prepare(&opts)?;
 let mut color: bool = bgrep_color_on(&opts);
 let mut sink_mode: bgrep_SinkMode = bgrep_sink_mode_for(&opts);
 let mut stdout_tty: bool = std_sys_Stdio_is_tty(1i32);
@@ -14653,8 +14659,8 @@ status.matched = true;
 if opts.implicit_root && !(matches!(&opts.mode, bgrep_Mode::Files)) && (totals.searches == 0u64) {
 status.had_error = true;
 if !(opts.no_messages) {
-std_sys_Stdio_eprintln("bgrep: No files were searched, which means bgrep probably applied a filter you didn't expect.
-Try running with --no-ignore or --hidden.");
+std_sys_Stdio_eprintln("bgrep: No files were searched, which means ripgrep probably applied a filter you didn't expect.
+Running with --debug will show why files are being skipped.");
 };
 };
 };
@@ -28921,7 +28927,7 @@ Err(std_os_Errno { code: mut code, .. }) => {
 };
 };
 }
-pub fn bgrep_load_custom_ignore_files(root_ig: &mut walk_RootIgnore, mut opts: &bgrep_Options, mut root_prefix: &str) {
+pub fn bgrep_load_custom_ignore_files(root_ig: &mut walk_RootIgnore, mut opts: &bgrep_Options, mut root_prefix: &str, shown_root: &str) {
 if ((*opts).no_ignore_files || ((std_Vec_len(&(*opts).ignore_files) == 0u64) && (std_Vec_len(&(*opts).raw_ignore_files) == 0u64))) {
 return;
 };
@@ -28949,7 +28955,7 @@ _ => unreachable!()
 });
 match &res {
 Ok(Some(data)) => {
-{ let a2_1 = (*root_prefix).as_bytes(); let a2_2 = std_bytes_Bytes_view_of(&(*data)); walk_RootIgnore_add_custom_ignore_bytes(&mut (*root_ig), a2_1, a2_2) };
+{ let a2_1 = (*root_prefix).as_bytes(); let a2_2 = std_bytes_Bytes_view_of(&(*data)); walk_RootIgnore_add_custom_ignore_bytes(&mut (*root_ig), a2_1, a2_2, shown_root) };
 }
 Ok(None) => {
 ();
@@ -29567,10 +29573,10 @@ pub fn bgrep_bgrep_list_dir_raw(mut dir: &std_os_DirFd, mut opts: &bgrep_Options
 let mut has_pos_glob: bool = walk_has_positive_glob(&(*opts).globs.items[..]);
 let mut pos_type: bool = ((*opts).types.has_inc && !(has_pos_glob));
 let mut has_type: bool = (((*opts).types.has_inc || (*opts).types.has_exc) && !(has_pos_glob));
-let mut drop_hidden: bool = bgrep_raw_list_drops_hidden(&(*opts), lcfg.has_excludes);
+let mut drop_hidden: bool = !(crate::ripgrep::debug()) && bgrep_raw_list_drops_hidden(&(*opts), lcfg.has_excludes);
 let mut cfg: walk_RawListConfig = walk_RawListConfig { scan_ignore_dots: !((*opts).no_ignore), sort_entries: lcfg.sort_entries, files_and_dirs_only: true, drop_hidden: (drop_hidden && !(pos_type)), drop_hidden_dirs: drop_hidden, nul_terminate: true, filter_files: has_type, follow: (*opts).follow, want_meta: false };
 let mut meta: walk_DirMeta = walk_list_dir_raw(&(*dir), cfg, |mut leaf: &[u8]| {
-bgrep_type_filter_allows_bytes(&(*opts).types, leaf)
+crate::ripgrep::debug() || bgrep_type_filter_allows_bytes(&(*opts).types, leaf)
 }, &mut (*dent_buf), &mut (*names), &mut (*spans))?;
 if lcfg.sort_entries && matches!(&(*opts).sort_mode, bgrep_SortMode::PathRev) && (std_Vec_len(&(*spans)) > 1u64) {
 let mut n: u64 = std_Vec_len(&(*spans));
@@ -29588,6 +29594,11 @@ let mut has_pos_glob: bool = ((std_Vec_len(&(*opts).globs) > 0u64) && walk_has_p
 bgrep_keep_dir_entry_with(&(*opts), excludes, &(*root_ig), &(*dig), glob_parent, parent_rel, leaf, item, has_pos_glob, &mut (*ig_scratch), &mut (*glob_scratch))
 }
 pub fn bgrep_keep_dir_entry_with(mut opts: &bgrep_Options, mut excludes: &[walk_Glob], mut root_ig: &walk_RootIgnore, mut dig: &walk_DirIgnore, mut glob_parent: &[u8], mut parent_rel: &[u8], mut leaf: &[u8], mut item: walk_RawDirItem, mut has_pos_glob: bool, ig_scratch: &mut walk_EntryScratch, glob_scratch: &mut walk_EntryScratch) -> bool {
+let keep = bgrep_keep_dir_entry_inner(&(*opts), excludes, &(*root_ig), &(*dig), glob_parent, parent_rel, leaf, item, has_pos_glob, &mut (*ig_scratch), &mut (*glob_scratch));
+if !(keep) && crate::ripgrep::debug() { crate::ripgrep::skipped(glob_parent, leaf, !((*opts).hidden) && (item.hidden || leaf.starts_with(b"."))); };
+keep
+}
+pub fn bgrep_keep_dir_entry_inner(mut opts: &bgrep_Options, mut excludes: &[walk_Glob], mut root_ig: &walk_RootIgnore, mut dig: &walk_DirIgnore, mut glob_parent: &[u8], mut parent_rel: &[u8], mut leaf: &[u8], mut item: walk_RawDirItem, mut has_pos_glob: bool, ig_scratch: &mut walk_EntryScratch, glob_scratch: &mut walk_EntryScratch) -> bool {
 let mut is_dir: bool = matches!(&item.kind, std_sys_FileKind::Dir);
 let mut is_hidden: bool = (item.hidden || (((leaf.len() as u64) > 0u64) && (leaf[rt::U(0u64)] == b'.')));
 let mut no_globs: bool = (is_dir || (std_Vec_len(&(*opts).globs) == 0u64));
@@ -29659,7 +29670,9 @@ return Err(Fail::std_os_Errno(std_os_Errno { code: code }));
 })
 }
 pub fn bgrep_open_read_bytes(mut path: &[u8]) -> Result<std_os_Fd, Fail> {
-Ok(bgrep_open_bytes(path, std_os_O_RDONLY)?)
+let fd = bgrep_open_bytes(path, std_os_O_RDONLY)?;
+crate::ripgrep::swap(fd.raw);
+Ok(fd)
 }
 pub fn bgrep_stat_at_bytes(mut path: &[u8], mut flags: i32) -> Result<std_sys_CStat, Fail> {
 {};
@@ -31162,7 +31175,7 @@ d
 };
 let mut root_errors: std_Vec<Str> = std_Vec { items: vec![] };
 let mut root_ig: walk_RootIgnore = bgrep_build_root_ignore_scoped(root_path, &root_dir, dots, &(*global_ignore), &(*opts), &mut root_errors);
-bgrep_load_custom_ignore_files(&mut root_ig, &(*opts), &*bgrep_glob_prefix_for(&*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix))));
+bgrep_load_custom_ignore_files(&mut root_ig, &(*opts), &*bgrep_glob_prefix_for(&*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix))), &*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix)));
 let mut in_repo: bool = bgrep_ignore_in_repo(&(*opts), root_ig.in_repo);
 let mut dig_errors: std_Vec<Str> = std_Vec { items: vec![] };
 let mut root_dig: walk_DirIgnore = bgrep_root_dir_ignore(&root_dir, root_path, dots, &(*opts), in_repo, &mut dig_errors);
@@ -35411,7 +35424,7 @@ d
 };
 let mut root_errors: std_Vec<Str> = std_Vec { items: vec![] };
 let mut root_ig: walk_RootIgnore = bgrep_build_root_ignore_scoped(std_bytes_Bytes_view_of(&root_path), &root_dir, dots, &wo.global_ignore, &(*opts), &mut root_errors);
-bgrep_load_custom_ignore_files(&mut root_ig, &(*opts), &*bgrep_glob_prefix_with_cwd(&*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix)), &(*cwd)));
+bgrep_load_custom_ignore_files(&mut root_ig, &(*opts), &*bgrep_glob_prefix_with_cwd(&*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix)), &(*cwd)), &*bgrep_path_lossy(std_bytes_Bytes_view_of(&shown_prefix)));
 let mut in_repo: bool = bgrep_ignore_in_repo(&(*opts), root_ig.in_repo);
 let mut dig_errors: std_Vec<Str> = std_Vec { items: vec![] };
 let mut root_dig: walk_DirIgnore = bgrep_root_dir_ignore(&root_dir, std_bytes_Bytes_view_of(&root_path), dots, &(*opts), in_repo, &mut dig_errors);
@@ -35718,6 +35731,7 @@ workers
 }
 }
 pub fn bgrep_flat_stripe_mode(mut opts: &bgrep_Options, mut color: bool, mut shape: bgrep_Shape, mut workers: u64, mut n_files: u64) -> Option<bgrep_FlatStripeMode> {
+if crate::ripgrep::swaps() { return None };
 if (((workers < 2_u64) || (n_files < 2_u64)) || (n_files > bgrep_FLAT_PAR_MAX_FILES)) {
 return None;
 };
@@ -69432,6 +69446,8 @@ let mut dir_only: bool = false;
 if (hi > lo) && (rt::str_byte(&(*src), wsub(hi, 1_u64)) == b'/') {
 dir_only = true;
 hi = wsub(hi, 1_u64);
+// ripgrep: a directory rule may end in an escaped slash
+if walk_trailing_bs_odd((*src).as_bytes(), lo, hi) { hi = wsub(hi, 1_u64); };
 };
 let mut lead: bool = ((hi > lo) && (rt::str_byte(&(*src), lo) == b'/'));
 if lead {
@@ -70473,7 +70489,7 @@ pub struct walk_RootIgnore { pub root: walk_Ignore, pub global: walk_Ignore, pub
 pub fn walk_RootIgnore_empty() -> walk_RootIgnore {
 walk_RootIgnore { root: walk_Ignore_empty(), global: walk_Ignore_empty(), custom: walk_Ignore_empty(), in_repo: false, custom_on: true, custom_fold: false }
 }
-pub fn walk_RootIgnore_add_custom_ignore_bytes(r: &mut walk_RootIgnore, mut base: &[u8], mut data: &[u8]) {
+pub fn walk_RootIgnore_add_custom_ignore_bytes(r: &mut walk_RootIgnore, mut base: &[u8], mut data: &[u8], root: &str) {
 if !((*r).custom_on) {
 return;
 };
@@ -70482,6 +70498,10 @@ walk_CaseMode::Insensitive
 } else {
 walk_CaseMode::Sensitive
 }; walk_Ignore_set_fold(&mut (*r).custom, a1_1) };
+if let Some(down) = crate::ripgrep::below_root(root) {
+walk_Ignore_add_bytes_tiered_raw(&mut (*r).custom, &down, walk_BaseKind::UnderRoot, data, walk_Tier::Gitignore);
+return;
+};
 let mut kind: walk_BaseKind = if ((base.len() as u64) == 0_u64) {
 walk_BaseKind::UnderRoot
 } else {
@@ -70685,7 +70705,7 @@ let mut target: Str = walk_trim_ws(&(*&(*line)[7_u64 as usize..((*line).len() as
 if (((*target).len() as u64) == 0_u64) {
 return None;
 };
-let mut gitdir: std_bytes_Bytes = walk_resolve_rel_dir_bytes(repo_dir, &(*target));
+let mut gitdir: std_bytes_Bytes = crate::ripgrep::git_dir(walk_resolve_rel_dir_bytes(repo_dir, &(*target)), &(*target));
 let mut common_path: std_bytes_Bytes = walk_join_path_bytes(std_bytes_Bytes_view_of(&gitdir), b"commondir");
 Some((gitdir, common_path, ))
 }
@@ -71034,6 +71054,7 @@ None
 }
 }
 pub fn walk_resolve_global_ignore(mut home: &str, mut xdg_config_home: &str) -> Option<Str> {
+if let Some(file) = crate::ripgrep::git_config_global(&(*home)) { return file };
 if (((*home).len() as u64) > 0_u64) {
 if let walk_ExcludesFile::Set(mut excl) = walk_read_gitconfig_excludes(&*std_path_join(&(*home), ".gitconfig"), &(*home)) {
 return excl;
@@ -95826,7 +95847,9 @@ pub fn std_os_BorrowedDirFd_open_file_at_in(mut dir: std_os_BorrowedDirFd, mut b
 Ok(std_wrap_fd_raw(std_open_raw_at(dir, &(*buf), off, len, std_os_O_RDONLY)?))
 }
 pub fn std_os_DirFd_open_file_at_in(mut dir: &std_os_DirFd, mut buf: &std_bytes_Bytes, mut off: u64, mut len: u64) -> Result<std_os_Fd, Fail> {
-Ok(std_os_BorrowedDirFd_open_file_at_in(std_os_DirFd_borrow_dir(&(*dir)), &(*buf), off, len)?)
+let fd = std_os_BorrowedDirFd_open_file_at_in(std_os_DirFd_borrow_dir(&(*dir)), &(*buf), off, len)?;
+crate::ripgrep::swap(fd.raw);
+Ok(fd)
 }
 pub fn std_os_BorrowedDirFd_fstatat_in(mut dir: std_os_BorrowedDirFd, mut buf: &std_bytes_Bytes, mut off: u64, mut len: u64, st: &mut std_sys_CStat, mut flags: i32) -> Result<(), Fail> {
 let mut raw_dir: i32 = std_os_BorrowedDirFd_raw_fd(dir);
@@ -102721,7 +102744,7 @@ std_write_stdio(std_StdioOutput::Stderr, bytes, &mut written)?;
 Ok(())
 }
 pub fn std_sys_Stdio_eprintln(mut s: &str) {
-let mut line: Str = (*s).dup();
+let mut line: Str = Str::from(crate::ripgrep::named(&(*s)));
 { let a1_1 = "\n"; rt::str_push(&mut line, a1_1) };
 let _ = (std_sys_write_err_bytes((*line).as_bytes())).map_err(|e| match e.open() { FailV::std_sys_IoError(e) => e, _ => unreachable!() });
 }

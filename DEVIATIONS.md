@@ -2,7 +2,7 @@
 
 Source: anomalyco/blood, commit 1a0f516d. 5,258 items (functions, types, tables) were translated by a script
 that refuses what it does not know; it refused none. The script is not in this repository. Everything below is what is *not* a
-direct translation. `src/generated.rs` is never edited by hand.
+direct translation. Apart from the additions at the end, `src/generated.rs` is not edited by hand.
 
 ## Replaced by hand-written Rust (about 590 lines: runtime.rs, rt.rs, main.rs)
 
@@ -30,6 +30,25 @@ direct translation. `src/generated.rs` is never edited by hand.
 - **Borrowing.** 28 hand-written notes cover what Rust's checker cannot prove. 9 of them
   (`alias`, `lend`, `arg`) use `unsafe` or pass a borrowed view as Blood does.
 - **Inlining.** 101 vector functions are kept separate because they are separate in the shipped bgrep.
+
+## Added: what ripgrep has and bgrep lacks
+
+bgrep fails 32 of the 385 tests in ripgrep 16.0.0. This port passes them all. The additions are in
+`src/ripgrep.rs`, written by hand, and are called from the lines in `src/generated.rs` that contain `ripgrep::`.
+The second commit of this repository shows exactly what was added to the translation.
+
+- Flags: `--in`, `--in0`, `--max-bytes`, `--stop-on-nonmatch`, `--pre`, `--no-pre`, `--pre-glob`, `--debug`,
+  `--trace` (the same as `--debug`), `--dfa-size-limit` (accepted, no effect), `--ignore-files`,
+  `--no-ignore-file-case-insensitive`.
+- `-E` takes every encoding ripgrep does, through the `encoding_rs` crate. `-z` also reads brotli and lzma.
+- `RIPGREP_THREADS`, `GIT_CONFIG_GLOBAL`, git worktrees with a relative `gitdir`, rules ending in `\/`, and
+  `--ignore-file` with an absolute search path.
+- Patterns such as `)(` are accepted, and patterns that need a NUL byte are refused, as in ripgrep.
+- Error messages start with the name the program was started as.
+- `--pre`, `--max-bytes`, `--stop-on-nonmatch` and the added encodings hold each file's converted text in memory.
+
+Known differences from ripgrep in these: `--stop-on-nonmatch -v` stops at the first line that isn't printed, as
+ripgrep's manual says, while ripgrep itself may go on. `--files` with `-` as a path is an error, as in bgrep.
 
 ## Left out
 
