@@ -4,338 +4,338 @@ const SUITE = {
   {
    "group": "Linux source code",
    "name": "literal default",
-   "bgrep": 61.6,
-   "plain": 61.1,
-   "kgrep": 61.9,
-   "ripgrep": 80.0
+   "bgrep": 62.6,
+   "plain": 62.3,
+   "kgrep": 48.8,
+   "ripgrep": 83.5
   },
   {
    "group": "Linux source code",
    "name": "literal",
-   "bgrep": 62.3,
-   "plain": 60.6,
-   "kgrep": 62.7,
-   "ripgrep": 82.7
-  },
-  {
-   "group": "Linux source code",
-   "name": "literal (mmap)",
-   "bgrep": 59.1,
-   "plain": 60.4,
-   "kgrep": 60.8,
-   "ripgrep": 571.6
-  },
-  {
-   "group": "Linux source code",
-   "name": "literal casei",
-   "bgrep": 66.1,
-   "plain": 66.5,
-   "kgrep": 64.5,
-   "ripgrep": 93.6
-  },
-  {
-   "group": "Linux source code",
-   "name": "literal casei (mmap)",
-   "bgrep": 65.1,
-   "plain": 64.2,
-   "kgrep": 66.1,
-   "ripgrep": 580.5
-  },
-  {
-   "group": "Linux source code",
-   "name": "re literal suffix",
-   "bgrep": 65.3,
-   "plain": 60.5,
-   "kgrep": 64.8,
+   "bgrep": 63.0,
+   "plain": 58.8,
+   "kgrep": 50.0,
    "ripgrep": 85.4
   },
   {
    "group": "Linux source code",
+   "name": "literal (mmap)",
+   "bgrep": 60.6,
+   "plain": 58.6,
+   "kgrep": 49.0,
+   "ripgrep": 608.2
+  },
+  {
+   "group": "Linux source code",
+   "name": "literal casei",
+   "bgrep": 66.2,
+   "plain": 63.8,
+   "kgrep": 56.4,
+   "ripgrep": 100.9
+  },
+  {
+   "group": "Linux source code",
+   "name": "literal casei (mmap)",
+   "bgrep": 67.0,
+   "plain": 64.2,
+   "kgrep": 55.6,
+   "ripgrep": 613.4
+  },
+  {
+   "group": "Linux source code",
+   "name": "re literal suffix",
+   "bgrep": 69.8,
+   "plain": 66.0,
+   "kgrep": 56.5,
+   "ripgrep": 100.0
+  },
+  {
+   "group": "Linux source code",
    "name": "word",
-   "bgrep": 64.2,
-   "plain": 65.5,
-   "kgrep": 64.0,
-   "ripgrep": 85.6
+   "bgrep": 70.7,
+   "plain": 64.8,
+   "kgrep": 54.2,
+   "ripgrep": 106.0
   },
   {
    "group": "Linux source code",
    "name": "unicode greek",
-   "bgrep": 67.3,
-   "plain": 65.9,
-   "kgrep": 64.8,
-   "ripgrep": 282.4
+   "bgrep": 74.7,
+   "plain": 72.2,
+   "kgrep": 57.2,
+   "ripgrep": 309.6
   },
   {
    "group": "Linux source code",
    "name": "unicode greek casei",
-   "bgrep": 70.6,
-   "plain": 69.7,
-   "kgrep": 66.3,
-   "ripgrep": 320.9
+   "bgrep": 75.0,
+   "plain": 70.4,
+   "kgrep": 64.8,
+   "ripgrep": 369.2
   },
   {
    "group": "Linux source code",
    "name": "unicode word",
-   "bgrep": 79.3,
-   "plain": 75.8,
-   "kgrep": 73.2,
-   "ripgrep": 113.8
+   "bgrep": 84.8,
+   "plain": 79.5,
+   "kgrep": 65.4,
+   "ripgrep": 123.3
   },
   {
    "group": "Linux source code",
    "name": "unicode word (ASCII)",
-   "bgrep": 80.6,
-   "plain": 77.4,
-   "kgrep": 77.0,
-   "ripgrep": 109.5
+   "bgrep": 83.0,
+   "plain": 79.5,
+   "kgrep": 65.0,
+   "ripgrep": 118.6
   },
   {
    "group": "Linux source code",
    "name": "no literal",
-   "bgrep": 359.1,
-   "plain": 340.1,
-   "kgrep": 120.4,
-   "ripgrep": 344.3
+   "bgrep": 382.9,
+   "plain": 351.0,
+   "kgrep": 123.7,
+   "ripgrep": 376.2
   },
   {
    "group": "Linux source code",
    "name": "no literal (ASCII)",
-   "bgrep": 351.5,
-   "plain": 342.8,
-   "kgrep": 111.4,
-   "ripgrep": 340.3
+   "bgrep": 371.3,
+   "plain": 362.3,
+   "kgrep": 115.6,
+   "ripgrep": 354.2
   },
   {
    "group": "Linux source code",
    "name": "alternates",
-   "bgrep": 83.4,
-   "plain": 84.1,
-   "kgrep": 80.2,
-   "ripgrep": 128.2
+   "bgrep": 91.3,
+   "plain": 83.0,
+   "kgrep": 73.7,
+   "ripgrep": 138.4
   },
   {
    "group": "Linux source code",
    "name": "alternates casei",
-   "bgrep": 98.4,
-   "plain": 93.8,
+   "bgrep": 103.0,
+   "plain": 96.1,
    "kgrep": 92.9,
-   "ripgrep": 166.3
+   "ripgrep": 174.3
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal",
-   "bgrep": 93.1,
-   "plain": 86.3,
-   "kgrep": 92.0,
-   "ripgrep": 207.7
+   "bgrep": 74.9,
+   "plain": 74.9,
+   "kgrep": 51.4,
+   "ripgrep": 110.0
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal (no mmap)",
-   "bgrep": 101.3,
-   "plain": 99.2,
-   "kgrep": 88.0,
-   "ripgrep": 267.0
+   "bgrep": 97.7,
+   "plain": 92.9,
+   "kgrep": 53.8,
+   "ripgrep": 228.1
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal (lines)",
-   "bgrep": 111.7,
-   "plain": 103.6,
-   "kgrep": 105.0,
-   "ripgrep": 283.4
+   "bgrep": 117.7,
+   "plain": 97.8,
+   "kgrep": 62.2,
+   "ripgrep": 178.4
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal casei",
-   "bgrep": 111.5,
-   "plain": 109.4,
-   "kgrep": 109.7,
-   "ripgrep": 407.6
+   "bgrep": 99.8,
+   "plain": 105.5,
+   "kgrep": 56.4,
+   "ripgrep": 369.2
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal casei (lines)",
-   "bgrep": 124.8,
-   "plain": 116.4,
-   "kgrep": 118.8,
-   "ripgrep": 475.6
+   "bgrep": 115.9,
+   "plain": 108.2,
+   "kgrep": 67.2,
+   "ripgrep": 409.7
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal word (ASCII)",
-   "bgrep": 110.5,
-   "plain": 111.8,
-   "kgrep": 101.9,
-   "ripgrep": 287.0
+   "bgrep": 103.0,
+   "plain": 107.8,
+   "kgrep": 59.6,
+   "ripgrep": 187.4
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "literal word",
-   "bgrep": 99.2,
-   "plain": 109.1,
-   "kgrep": 111.1,
-   "ripgrep": 282.5
+   "bgrep": 88.1,
+   "plain": 106.6,
+   "kgrep": 59.3,
+   "ripgrep": 182.3
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "alternate (lines)",
-   "bgrep": 136.6,
-   "plain": 133.6,
-   "kgrep": 133.0,
-   "ripgrep": 464.6
+   "bgrep": 138.7,
+   "plain": 122.6,
+   "kgrep": 74.6,
+   "ripgrep": 418.7
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "alternate",
-   "bgrep": 125.0,
-   "plain": 117.0,
-   "kgrep": 133.0,
-   "ripgrep": 404.7
+   "bgrep": 126.4,
+   "plain": 117.4,
+   "kgrep": 65.2,
+   "ripgrep": 423.8
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "alternate casei",
-   "bgrep": 203.4,
-   "plain": 198.8,
-   "kgrep": 196.6,
-   "ripgrep": 626.3
+   "bgrep": 202.9,
+   "plain": 183.4,
+   "kgrep": 102.7,
+   "ripgrep": 608.9
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "surrounding words",
-   "bgrep": 116.7,
-   "plain": 107.9,
-   "kgrep": 114.8,
-   "ripgrep": 290.6
+   "bgrep": 114.3,
+   "plain": 103.0,
+   "kgrep": 59.5,
+   "ripgrep": 185.8
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "surrounding words (ASCII)",
-   "bgrep": 114.8,
-   "plain": 109.7,
-   "kgrep": 120.3,
-   "ripgrep": 287.5
+   "bgrep": 100.7,
+   "plain": 103.2,
+   "kgrep": 61.5,
+   "ripgrep": 187.2
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "no literal",
-   "bgrep": 580.8,
-   "plain": 562.2,
-   "kgrep": 288.2,
-   "ripgrep": 2537.8
+   "bgrep": 596.0,
+   "plain": 562.1,
+   "kgrep": 164.5,
+   "ripgrep": 2502.1
   },
   {
    "group": "English subtitles, 1.6 GB",
    "name": "no literal (ASCII)",
-   "bgrep": 555.7,
-   "plain": 536.1,
-   "kgrep": 298.0,
-   "ripgrep": 2339.2
+   "bgrep": 555.1,
+   "plain": 535.2,
+   "kgrep": 155.3,
+   "ripgrep": 2362.1
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal",
-   "bgrep": 82.9,
-   "plain": 76.1,
-   "kgrep": 81.8,
-   "ripgrep": 168.0
+   "bgrep": 78.5,
+   "plain": 77.4,
+   "kgrep": 53.3,
+   "ripgrep": 113.5
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal (no mmap)",
-   "bgrep": 84.4,
-   "plain": 81.7,
-   "kgrep": 87.0,
-   "ripgrep": 236.4
+   "bgrep": 77.6,
+   "plain": 79.8,
+   "kgrep": 50.6,
+   "ripgrep": 228.6
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal (lines)",
-   "bgrep": 90.1,
-   "plain": 89.1,
-   "kgrep": 96.2,
-   "ripgrep": 243.5
+   "bgrep": 103.5,
+   "plain": 96.8,
+   "kgrep": 63.6,
+   "ripgrep": 185.6
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal casei",
-   "bgrep": 265.5,
-   "plain": 190.2,
-   "kgrep": 189.3,
-   "ripgrep": 366.9
+   "bgrep": 279.2,
+   "plain": 192.0,
+   "kgrep": 104.5,
+   "ripgrep": 338.1
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal casei (lines)",
-   "bgrep": 304.3,
-   "plain": 207.7,
-   "kgrep": 202.6,
-   "ripgrep": 423.2
+   "bgrep": 302.5,
+   "plain": 214.7,
+   "kgrep": 118.6,
+   "ripgrep": 397.8
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal word (ASCII)",
-   "bgrep": 24933.5,
-   "plain": 22401.1,
-   "kgrep": 91.0,
-   "ripgrep": 245.3
+   "bgrep": 26190.2,
+   "plain": 23061.7,
+   "kgrep": 62.8,
+   "ripgrep": 184.6
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "literal word",
-   "bgrep": 108.4,
-   "plain": 95.0,
-   "kgrep": 95.8,
-   "ripgrep": 250.7
+   "bgrep": 100.2,
+   "plain": 109.2,
+   "kgrep": 63.0,
+   "ripgrep": 190.6
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "alternate (lines)",
-   "bgrep": 635.4,
-   "plain": 591.0,
-   "kgrep": 178.3,
-   "ripgrep": 493.8
+   "bgrep": 640.5,
+   "plain": 614.4,
+   "kgrep": 97.8,
+   "ripgrep": 454.0
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "alternate",
-   "bgrep": 592.6,
-   "plain": 547.8,
-   "kgrep": 174.7,
-   "ripgrep": 409.3
+   "bgrep": 619.5,
+   "plain": 575.7,
+   "kgrep": 92.2,
+   "ripgrep": 417.7
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "alternate casei",
-   "bgrep": 5882.5,
-   "plain": 4873.2,
-   "kgrep": 559.8,
-   "ripgrep": 1543.1
+   "bgrep": 6092.4,
+   "plain": 4972.2,
+   "kgrep": 333.8,
+   "ripgrep": 1648.0
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "surrounding words",
-   "bgrep": 2353.7,
-   "plain": 2399.5,
-   "kgrep": 114.5,
-   "ripgrep": 258.3
+   "bgrep": 2387.4,
+   "plain": 2454.5,
+   "kgrep": 67.8,
+   "ripgrep": 200.5
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "no literal",
-   "bgrep": 1375.1,
-   "plain": 1398.4,
-   "kgrep": 293.6,
-   "ripgrep": 2641.1
+   "bgrep": 1388.1,
+   "plain": 1402.0,
+   "kgrep": 169.5,
+   "ripgrep": 2593.2
   },
   {
    "group": "Russian subtitles, 1.7 GB",
    "name": "no literal (ASCII)",
-   "bgrep": 1157.8,
-   "plain": 1146.8,
-   "kgrep": 299.7,
-   "ripgrep": 2414.1
+   "bgrep": 1197.0,
+   "plain": 1159.5,
+   "kgrep": 157.2,
+   "ripgrep": 2444.4
   }
  ]
 };

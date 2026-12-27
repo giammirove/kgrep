@@ -52,8 +52,9 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 
 <h2>What this does and doesn't show</h2>
 <ul>
-<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 7 of the 42 commands: 5 on Russian text and 2 near ties. In the worst one it takes 0.25 seconds, bgrep about 25 and kgrep about 22.</li>
+<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 7 of the 42 commands: 5 on Russian text and 2 near ties. In the worst one it takes 0.18 seconds, bgrep about 26 and the plain translation about 23.</li>
 <li><strong>Much of the speed comes from using more cores.</strong> bgrep and kgrep split one large file between threads, and ripgrep doesn't. On one thread, a large file takes about the same time in all three.</li>
+<li><strong>How the test files lie in memory matters.</strong> Up to version 0.1.1 they were searched as downloaded, which made ripgrep up to twice as slow on large files. They are now read from disk again first, which lowers the averages of bgrep and the plain translation.</li>
 <li><strong>It covers one program.</strong> It says nothing about Blood's other benchmarks.</li>
 <li><strong>Rust needed help.</strong> Blood's compiler proved many bounds checks unnecessary that Rust's kept. The port skips those with <code>unsafe</code>, only where Blood's compiled code has none either. Before that, gzip searches ran about 40% more instructions than bgrep.</li>
 <li><strong>It isn't 100% the same code.</strong> Blood's thread scheduler, memory allocator, system layer and sorts are replaced by Rust ones. <a href="https://github.com/giammirove/kgrep/blob/main/DEVIATIONS.md">Every known difference is listed.</a></li>
@@ -61,7 +62,7 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 </ul>
 
 <h2 id="additions">Additions</h2>
-<p>The kgrep you install also has <a href="https://github.com/giammirove/kgrep/blob/main/src/faster.rs">a few searches that bgrep doesn't have</a>. They fix slow cases found with ripgrep's suite, so their average there says little about everyday use: 11 of the 42 commands got faster, the others are unchanged. Searching for a word, or for a pattern with some fixed text, is no faster with them. Some patterns without fixed text, and some searches for non-English text, are several times faster. A few get slower. <a href="https://github.com/giammirove/kgrep/blob/main/docs/languages.md">Examples in eight languages</a>, with those that ripgrep wins.</p>
+<p>The kgrep you install also has <a href="https://github.com/giammirove/kgrep/blob/main/src/faster.rs">code that isn't Blood's</a>, which doesn't count in the comparison of the languages. Compared with kgrep 0.1.1, searching for a word takes 8 to 20% less time in the Linux source, about 30% less in a 1.6 GB file (with up to 8 threads instead of 4, and about 20% more processor time), and about 12% less in a small project. Some patterns without fixed text, and some searches for non-English text, are several times faster than in bgrep. Those were written to fix slow cases found with ripgrep's suite, and raise the average there more than everyday searches would. <a href="https://github.com/giammirove/kgrep/blob/main/docs/languages.md">Examples in eight languages</a>, with those that ripgrep wins.</p>
 
 <h2>Install</h2>
 <pre>curl -fsSL https://raw.githubusercontent.com/giammirove/kgrep/main/scripts/install.sh | sh</pre>

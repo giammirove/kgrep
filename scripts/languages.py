@@ -3,6 +3,7 @@
 usage: languages.py [RUNS]    writes docs/languages.md; downloads up to 60 MB of subtitles for each language
 """
 import os, random, statistics, subprocess, sys, time
+import fresh
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -41,6 +42,7 @@ def main():
             # `head` stops early, so curl's complaint about that is expected.
             subprocess.run(['bash', '-c', f'(curl -fsSL --retry 3 {URL % lang} 2>/dev/null || true) | (gunzip 2>/dev/null || true) | head -c 60000000 > {data}.part'
                             f' && test -s {data}.part && mv {data}.part {data}'], check=True)
+        fresh.reload(data)
         searches = [('-c', p) for p in patterns] + ([('-ci', patterns[0])] if lang not in ('ru', 'en') else [])
         for flag, pattern in searches:
             args = [flag, '-e', pattern, data]

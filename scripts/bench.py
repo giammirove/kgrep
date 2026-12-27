@@ -3,6 +3,7 @@
 usage: bench.py [RUNS]    writes docs/results.js, which the web page reads
 """
 import datetime, gzip, hashlib, json, os, platform, random, statistics, subprocess, sys, time
+import fresh
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -77,6 +78,7 @@ def main():
     if not os.path.exists(LOG):
         print('making the test data (once)', flush=True)
         make_log()
+    for path in (LOG, GZ, WORK + '/tree'): fresh.reload(path)
     rows, wrong = [], 0
     print(f'\n| Search | bgrep (Blood) | kgrep (Rust) | ripgrep | bgrep speedup | kgrep speedup |\n|---|--:|--:|--:|--:|--:|')
     for group, name, args, unordered in CASES:

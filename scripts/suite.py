@@ -6,6 +6,7 @@ are used, and `rg` is replaced by each program in turn. The order is random in e
 usage: suite.py [RUNS] [NAME PATTERN]    EXTRA="name=/path/to/program ..." adds programs
 """
 import hashlib, importlib.machinery, importlib.util, json, os, random, re, statistics, subprocess, sys, time
+import fresh
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = ROOT + '/work'
@@ -46,6 +47,8 @@ def main():
     if '--download' in sys.argv: return
     suite.has_linux = lambda _: True  # the kernel's source, without building it first
     rows, lines, page = [], [], []
+    for corpus, path in {'linux': 'linux', 'subtitles_en': 'subtitles/en.sample.txt', 'subtitles_ru': 'subtitles/ru.txt'}.items():
+        if any(n.startswith('bench_' + corpus) for n in names): fresh.reload(DATA + '/' + path)
 
     def say(line):
         print(line, flush=True)
@@ -82,7 +85,8 @@ def main():
         with open(ROOT + '/docs/suite.md', 'w') as f:
             f.write(f"# ripgrep's own benchmark suite\n\nMedian of {RUNS} runs in ms. Made by `make suite`. `plain` is kgrep as translated,\n"
                     "without the searches it adds to bgrep's, to compare the languages with the same code.\n"
-                    'The Linux kernel is searched as source, without building it first as the suite asks.\n\n' + '\n'.join(lines) + '\n')
+                    'The Linux kernel is searched as source, without building it first as the suite asks.\n'
+                    'All data is read from disk again before the first search, see `scripts/fresh.py`.\n\n' + '\n'.join(lines) + '\n')
         with open(ROOT + '/docs/suite.js', 'w') as f:
             f.write('const SUITE = ' + json.dumps({'runs': RUNS, 'rows': page}, indent=1) + ';\n')
 
