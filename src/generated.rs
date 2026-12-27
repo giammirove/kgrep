@@ -65,7 +65,7 @@ pub struct bgrep_AltCommonPair { pub k1: u64, pub k2: u64, pub c1: u8, pub c2: u
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct bgrep_SmallQuad { pub c0: u64, pub c1: u64, pub c2: u64, pub a0: u8, pub b0: u8, pub d0: u8, pub a1: u8, pub b1: u8, pub d1: u8, pub a2: u8, pub b2: u8, pub d2: u8, pub a3: u8, pub b3: u8, pub d3: u8, pub has_c2: bool, pub rare_c0: bool }
 #[derive(Clone, Debug, PartialEq)]
-pub struct bgrep_AltPlan { pub needles: std_Vec<std_Vec<u8>>, pub fold: bool, pub min_len: u64, pub slot: std_Vec<u8>, pub set: std_Vec<u8>, pub by_first_off: std_Vec<u32>, pub by_first_idx: std_Vec<u32>, pub common_pair: Option<bgrep_AltCommonPair>, pub small_pair: Option<bgrep_SmallPair>, pub small_quad: Option<bgrep_SmallQuad>, pub teddy: Option<regex_Teddy>, pub wide: Option<regex_AhoCorasick>, pub set_range: Option<bgrep_SetRange>, pub set_range_alt: Option<bgrep_SetRange>, pub pair_set: Option<bgrep_PairSet>, pub range0: Option<bgrep_AltSpan>, pub range1: Option<bgrep_AltSpan>, pub col1: u64, pub each: bool }
+pub struct bgrep_AltPlan { pub words: Option<crate::faster::Words>, pub needles: std_Vec<std_Vec<u8>>, pub fold: bool, pub min_len: u64, pub slot: std_Vec<u8>, pub set: std_Vec<u8>, pub by_first_off: std_Vec<u32>, pub by_first_idx: std_Vec<u32>, pub common_pair: Option<bgrep_AltCommonPair>, pub small_pair: Option<bgrep_SmallPair>, pub small_quad: Option<bgrep_SmallQuad>, pub teddy: Option<regex_Teddy>, pub wide: Option<regex_AhoCorasick>, pub set_range: Option<bgrep_SetRange>, pub set_range_alt: Option<bgrep_SetRange>, pub pair_set: Option<bgrep_PairSet>, pub range0: Option<bgrep_AltSpan>, pub range1: Option<bgrep_AltSpan>, pub col1: u64, pub each: bool }
 pub fn bgrep_AltPlan_build(mut needles: &std_Vec<std_Vec<u8>>, mut fold: bool) -> bgrep_AltPlan {
 let mut set: std_Vec<u8> = std_Vec_new();
 let mut slot: std_Vec<u8> = std_Vec_filled::<u8>(256u64, 0_u8);
@@ -168,7 +168,7 @@ col1 = c;
 };
 };
 };
-bgrep_AltPlan { needles: ((*needles)).clone(), fold: fold, min_len: min_len, slot: slot, set: set, by_first_off: by_first_off, by_first_idx: by_first_idx, common_pair: common_pair, small_pair: small_pair, small_quad: small_quad, teddy: teddy, wide: wide, set_range: set_range, set_range_alt: set_range_alt, pair_set: pair_set, range0: range0, range1: range1, col1: col1, each: each }
+bgrep_AltPlan { words: crate::faster::Words::exact(&(*needles), fold), needles: ((*needles)).clone(), fold: fold, min_len: min_len, slot: slot, set: set, by_first_off: by_first_off, by_first_idx: by_first_idx, common_pair: common_pair, small_pair: small_pair, small_quad: small_quad, teddy: teddy, wide: wide, set_range: set_range, set_range_alt: set_range_alt, pair_set: pair_set, range0: range0, range1: range1, col1: col1, each: each }
 }
 pub fn bgrep_best_common_pair(mut needles: &std_Vec<std_Vec<u8>>, mut min_len: u64, mut fold: bool, mut non_empty: u64) -> Option<bgrep_AltCommonPair> {
 if ((((fold || (min_len < 2u64)) || (non_empty < 2u64)) || (non_empty > 16u64)) || (non_empty != std_Vec_len(&(*needles)))) {
@@ -221,6 +221,9 @@ None
 }
 }
 pub fn bgrep_alt_next_dispatch(mut data: &[u8], mut p: u64, mut plan: &bgrep_AltPlan, mut word: bool, mode: &mut u8, fp_streak: &mut u64) -> Option<bgrep_Submatch> {
+if let Some(w) = &(*plan).words {
+return w.find_exact(data, p, &(*plan).needles, word);
+};
 if matches!(&(*plan).wide, Some(_)) {
 return bgrep_alt_next_wide(data, p, &(*plan), word);
 };
@@ -325,6 +328,13 @@ Some(bgrep_Submatch { start: best, end: (best + width) })
 }
 pub fn bgrep_drive_alternation_plan<S: Clone + bgrep_MatchSink>(mut data: &[u8], mut plan: &bgrep_AltPlan, mut flags: bgrep_MatchFlags, mut limit: Option<u64>, sink: &mut S) {
 if (bgrep_budget_spent(limit) || (std_Vec_len(&(*plan).set) == 0u64)) {
+return;
+};
+if let Some(w) = &(*plan).words {
+let mut p: u64 = 0u64;
+while (p < (data.len() as u64)) && let Some(sm) = w.find_exact(data, p, &(*plan).needles, flags.word) {
+p = S::on_span(&mut (*sink), data, sm.start, sm.end, flags.spans, limit);
+};
 return;
 };
 if let Some(cp) = &(*plan).common_pair {
@@ -22777,7 +22787,7 @@ c
 }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct bgrep_FoldNeedle { pub scalars: std_Vec<u32>, pub ascii: std_Vec<u8>, pub exact_val: std_Vec<u8>, pub exact_mask: std_Vec<u8>, pub anchor_b0: u8, pub anchor_b1: u8, pub anchor_min_off: u64, pub anchor_max_off: u64, pub sec_b0: u8, pub sec_b1: u8, pub sec_off: u64, pub min_len: u64, pub pair_first: u64, pub pair_second: u64, pub has_pair: bool, pub has_sec: bool, pub has_anchor: bool }
+pub struct bgrep_FoldNeedle { pub window: Option<crate::faster::Window>, pub scalars: std_Vec<u32>, pub ascii: std_Vec<u8>, pub exact_val: std_Vec<u8>, pub exact_mask: std_Vec<u8>, pub anchor_b0: u8, pub anchor_b1: u8, pub anchor_min_off: u64, pub anchor_max_off: u64, pub sec_b0: u8, pub sec_b1: u8, pub sec_off: u64, pub min_len: u64, pub pair_first: u64, pub pair_second: u64, pub has_pair: bool, pub has_sec: bool, pub has_anchor: bool }
 pub fn bgrep_anchor_byte_score(mut b: u8) -> u64 {
 if (b < 128_u8) {
 return ((regex_BYTE_FREQ[rt::U((b as u64))] as u64) * 8_u64);
@@ -23135,7 +23145,7 @@ for mut k in 0u64..(needle.len() as u64) {
 { let a7_1 = needle[k as usize]; std_Vec_push(&mut ascii, a7_1) };
 };
 };
-Some(bgrep_FoldNeedle { scalars: scalars, ascii: ascii, exact_val: exact_val, exact_mask: exact_mask, anchor_b0: anchor_b0, anchor_b1: anchor_b1, anchor_min_off: anchor_min_off, anchor_max_off: anchor_max_off, sec_b0: sec_b0, sec_b1: sec_b1, sec_off: sec_off, min_len: min_len, pair_first: pair_first, pair_second: pair_second, has_pair: has_pair, has_sec: has_sec, has_anchor: has_anchor })
+Some(bgrep_FoldNeedle { window: crate::faster::fold_window(&scalars, folds), scalars: scalars, ascii: ascii, exact_val: exact_val, exact_mask: exact_mask, anchor_b0: anchor_b0, anchor_b1: anchor_b1, anchor_min_off: anchor_min_off, anchor_max_off: anchor_max_off, sec_b0: sec_b0, sec_b1: sec_b1, sec_off: sec_off, min_len: min_len, pair_first: pair_first, pair_second: pair_second, has_pair: has_pair, has_sec: has_sec, has_anchor: has_anchor })
 }
 
 // ---- apps/bgrep/prefilter/uni_fold.blood
@@ -25991,6 +26001,13 @@ true
 }
 pub fn bgrep_drive_literals_uni_fold_view<S: Clone + bgrep_MatchSink>(mut data: &[u8], mut fview: &[bgrep_FoldNeedle], mut flags: bgrep_MatchFlags, mut limit: Option<u64>, sink: &mut S) {
 if ((fview.len() as u64) == 0u64) {
+return;
+};
+if let Some(w) = crate::faster::Words::folded(fview, data) {
+let mut p: u64 = 0u64;
+while (p < (data.len() as u64)) && let Some(sm) = w.find_folded(data, p, fview, flags.word) {
+p = S::on_span(&mut (*sink), data, sm.start, sm.end, flags.spans, limit);
+};
 return;
 };
 if ((fview.len() as u64) >= 2u64) && ((fview.len() as u64) <= 4u64) && bgrep_all_have_fold_anchor(fview) {
@@ -46641,7 +46658,9 @@ run = std_Vec { items: vec![regex_RequiredLiteral { text: Str::const_new(""), fo
 regex_Part::Sym { set: mut set, .. } => {
 let regex_ExactByte { ok: mut ok, b: mut b, fold: mut fold, .. } = regex_exact_ascii(&rt::buf_get(&(*sets), set));
 ;
-if ok && regex_req_append_byte(&mut run, b, fold) {
+if ok && crate::faster::required_may_push(&run, fold) && regex_req_append_byte(&mut run, b, fold) {
+();
+} else if !ok && crate::faster::required_push_char(&mut run, &rt::buf_get(&(*sets), set)) {
 ();
 } else {
 best = regex_req_pick_better(best, run);
@@ -46661,7 +46680,7 @@ min
 regex_LITERAL_LIMIT
 };
 for mut _r in 0u64..reps {
-if !(regex_req_append_byte(&mut run, b, fold)) {
+if !(crate::faster::required_may_push(&run, fold) && regex_req_append_byte(&mut run, b, fold)) {
 break;
 };
 };
@@ -46690,7 +46709,7 @@ let mut bare: u64 = regex_pat_bare_root(&(*parts), kid);
 if let regex_Part::Sym { set: mut set, .. } = rt::buf_get(&(*parts), bare) {
 let regex_ExactByte { ok: mut ok, b: mut b, fold: mut fold, .. } = regex_exact_ascii(&rt::buf_get(&(*sets), set));
 ;
-if ok && regex_req_append_byte(&mut run, b, fold) {
+if ok && crate::faster::required_may_push(&run, fold) && regex_req_append_byte(&mut run, b, fold) {
 appended = true;
 };
 };

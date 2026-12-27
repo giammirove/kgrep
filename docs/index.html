@@ -5,8 +5,8 @@
 <title>Is Blood faster than Rust?</title>
 <meta name="description" content="Blood's bgrep beats ripgrep. The same code in Rust is just as fast.">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e4;--s1:#257de0;--s2:#f47230}
-@media(prefers-color-scheme:dark){:root{--bg:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624}}
+:root{color-scheme:light dark;--bg:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e4;--s1:#257de0;--s2:#f47230;--s3:#1a9e6e}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624;--s3:#1f9d70}}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:46rem;padding:3rem 1.25rem 5rem;background:var(--bg);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
 h1{font-size:2.2rem;line-height:1.15;margin:0 0 .8rem}h2{font-size:1.25rem;margin:2.8rem 0 .5rem}
@@ -42,18 +42,19 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 </details>
 
 <h2 id="suite">ripgrep's own benchmark suite</h2>
-<p class="note">The 42 commands ripgrep's author wrote to compare search tools, unmodified. ripgrep wins six of them, five on Russian text. "casei" means ignoring case.</p>
+<p class="note">The 42 commands ripgrep's author wrote to compare search tools, unmodified. "As translated" has only bgrep's searches, so compare that one with Blood. "Improved" is the kgrep you can install: it adds searches that bgrep doesn't have, mostly for text that isn't English. "casei" means ignoring case.</p>
 <div class="facts" id="suite-facts"></div>
-<div class="legend"><span><i class="ref"></i>ripgrep (Rust)</span><span><i style="background:var(--s2)"></i>bgrep (Blood)</span><span><i style="background:var(--s1)"></i>kgrep (same code, Rust)</span></div>
+<div class="legend"><span><i class="ref"></i>ripgrep (Rust)</span><span><i style="background:var(--s2)"></i>bgrep (Blood)</span><span><i style="background:var(--s1)"></i>kgrep as translated (same code, Rust)</span><span><i style="background:var(--s3)"></i>kgrep improved</span></div>
 <div id="suite-chart"></div>
 <p class="note" id="suite-setup"></p>
 <details><summary>All times in ms</summary>
-<div class="wide"><table><thead><tr><th>Median time in ms<th>bgrep<th>kgrep<th>ripgrep</thead><tbody id="suite-table"></tbody></table></div>
+<div class="wide"><table><thead><tr><th>Median time in ms<th>bgrep<th>kgrep as translated<th>kgrep improved<th>ripgrep</thead><tbody id="suite-table"></tbody></table></div>
 </details>
 
 <h2>What this does and doesn't show</h2>
 <ul>
-<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 6 of the 42 commands: 5 on Russian text, and one near tie. In the worst one it takes 0.24 seconds, bgrep 25 and kgrep 22.</li>
+<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 5 of the 42 commands, all on Russian text. In the worst one it takes 0.25 seconds, bgrep 26 and the plain translation 23.</li>
+<li><strong>The improved kgrep is not Blood's code.</strong> <a href="https://github.com/giammirove/kgrep/blob/main/src/faster.rs">Its added searches</a> fix those five. They say nothing about the languages, so they are shown apart. None of the 13 searches at the top uses them.</li>
 <li><strong>Much of the speed comes from using more cores.</strong> bgrep and kgrep split one large file between threads, and ripgrep doesn't. On one thread, a large file takes about the same time in all three.</li>
 <li><strong>It covers one program.</strong> It says nothing about Blood's other benchmarks.</li>
 <li><strong>Rust needed help.</strong> Blood's compiler proved many bounds checks unnecessary that Rust's kept. The port skips those with <code>unsafe</code>, only where Blood's compiled code has none either. Before that, gzip searches ran about 40% more instructions than bgrep.</li>
@@ -78,19 +79,22 @@ make ripgrep-tests   # ripgrep's own tests</pre>
 const $=id=>document.getElementById(id),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const mean=(R,t)=>Math.exp(R.reduce((s,r)=>s+Math.log(r.ripgrep/r[t]),0)/R.length).toFixed(2)+'×',f=n=>n<10?n.toFixed(2):n.toLocaleString('en',{minimumFractionDigits:1,maximumFractionDigits:1});
 const tip=$('tip'),hide=()=>tip.style.display='none';
-function draw(R,facts,chart,table,averages){
- $(facts).innerHTML=[['bgrep','bgrep (Blood)'],['kgrep','kgrep (Rust)']].map(([t,n])=>`<div><b>${mean(R,t)}</b><span>${n}: average speed, ripgrep = 1</span></div>`).join('');
- const max=Math.max(...R.flatMap(r=>[r.ripgrep/r.bgrep,r.ripgrep/r.kgrep,1]));let g='',h='',t='';
- R.forEach((r,i)=>{if(r.group!==g){g=r.group;const G=R.filter(x=>x.group===g);h+=`<h3>${esc(g)}${averages?`<small>average: bgrep ${mean(G,'bgrep')}, kgrep ${mean(G,'kgrep')}</small>`:''}</h3>`;t+=`<tr><th colspan="4">${esc(g)}</th></tr>`}
+const SAME=[['bgrep','bgrep (Blood)','s2'],['kgrep','kgrep (Rust)','s1']];
+const ALL=[['bgrep','bgrep (Blood)','s2'],['plain','kgrep as translated','s1'],['kgrep','kgrep improved','s3']];
+const short=n=>n.replace(/ \(.*/,'');
+function draw(R,T,facts,chart,table,averages){
+ $(facts).innerHTML=T.map(([t,n])=>`<div><b>${mean(R,t)}</b><span>${n}: average speed, ripgrep = 1</span></div>`).join('');
+ const max=Math.max(1,...R.flatMap(r=>T.map(([k])=>r.ripgrep/r[k])));let g='',h='',t='';
+ R.forEach((r,i)=>{if(r.group!==g){g=r.group;const G=R.filter(x=>x.group===g);h+=`<h3>${esc(g)}${averages?`<small>average: ${T.map(([k,n])=>short(n)+' '+mean(G,k)).join(', ')}</small>`:''}</h3>`;t+=`<tr><th colspan="${T.length+2}">${esc(g)}</th></tr>`}
   const b=(k,c)=>{const x=r.ripgrep/r[k];return `<div class="bar" style="width:${x/max*100}%;background:var(--${c})"><span style="left:${Math.max(100,100/x)}%">${x.toFixed(2)}×</span></div>`};
-  h+=`<div class="row" tabindex="0" data-i="${i}"><div>${esc(r.name)}</div><div class="plot" style="--one:${100/max}%">${b('bgrep','s2')}${b('kgrep','s1')}</div></div>`;
-  t+=`<tr><td>${esc(r.name)}<td>${f(r.bgrep)}<td>${f(r.kgrep)}<td>${f(r.ripgrep)}</tr>`});
+  h+=`<div class="row" tabindex="0" data-i="${i}"><div>${esc(r.name)}</div><div class="plot" style="--one:${100/max}%">${T.map(([k,,c])=>b(k,c)).join('')}</div></div>`;
+  t+=`<tr><td>${esc(r.name)}${T.map(([k])=>`<td>${f(r[k])}`).join('')}<td>${f(r.ripgrep)}</tr>`});
  $(chart).innerHTML=h;$(table).innerHTML=t;
- const show=(e,x,y)=>{const r=R[e.dataset.i];tip.innerHTML=`bgrep ${f(r.bgrep)} ms<br>kgrep ${f(r.kgrep)} ms<br>ripgrep ${f(r.ripgrep)} ms`;tip.style.display='block';tip.style.left=Math.min(x+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(y+14,innerHeight-tip.offsetHeight-8)+'px'};
+ const show=(e,x,y)=>{const r=R[e.dataset.i];tip.innerHTML=[...T,['ripgrep','ripgrep']].map(([k,n])=>`${short(n)} ${f(r[k])} ms`).join('<br>');tip.style.display='block';tip.style.left=Math.min(x+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(y+14,innerHeight-tip.offsetHeight-8)+'px'};
  $(chart).querySelectorAll('.row').forEach(e=>{e.onmousemove=v=>show(e,v.clientX,v.clientY);e.onmouseleave=hide;e.onfocus=()=>{const b=e.getBoundingClientRect();show(e,b.left+b.width/2,b.bottom-10)};e.onblur=hide});
 }
-draw(RESULTS.rows,'facts','chart','table');draw(SUITE.rows,'suite-facts','suite-chart','suite-table',true);
+draw(RESULTS.rows,SAME,'facts','chart','table');draw(SUITE.rows,ALL,'suite-facts','suite-chart','suite-table',true);
 $('setup').textContent=`Median of ${RESULTS.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}.`;
-$('suite-setup').textContent=`Median of ${SUITE.runs} runs on the same computer. All three programs printed the same lines every time.`;
+$('suite-setup').textContent=`Median of ${SUITE.runs} runs on the same computer. All programs printed the same lines every time.`;
 </script>
 </html>

@@ -12,7 +12,8 @@ WORK = ROOT + '/work'
 DATA = WORK + '/suite'
 RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 5
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
-TOOLS = {'bgrep': WORK + '/bgrep', 'kgrep': ROOT + '/target/release/kgrep', 'ripgrep': WORK + '/ripgrep/rg'}
+# `plain` is kgrep without src/faster.rs: the same searches as bgrep.
+TOOLS = {'bgrep': WORK + '/bgrep', 'plain': WORK + '/kgrep-plain', 'kgrep': ROOT + '/target/release/kgrep', 'ripgrep': WORK + '/ripgrep/rg'}
 TOOLS.update(pair.split('=', 1) for pair in os.environ.get('EXTRA', '').split())
 CORPORA = {'linux': 'Linux source code', 'subtitles_en': 'English subtitles, 1.6 GB', 'subtitles_ru': 'Russian subtitles, 1.7 GB'}
 
@@ -80,7 +81,8 @@ def main():
     say(f'| **Average speed, ripgrep = 1 (geometric mean, higher is faster)** | ' + ' | '.join(f'**{means[t]:.2f}x**' for t in TOOLS) + ' |')
     if not ONLY:
         with open(ROOT + '/docs/suite.md', 'w') as f:
-            f.write(f"# ripgrep's own benchmark suite\n\nMedian of {RUNS} runs in ms. Made by `make suite`.\n"
+            f.write(f"# ripgrep's own benchmark suite\n\nMedian of {RUNS} runs in ms. Made by `make suite`. `plain` is kgrep as translated,\n"
+                    "without the searches it adds to bgrep's, to compare the languages with the same code.\n"
                     'The Linux kernel is searched as source, without building it first as the suite asks.\n\n' + '\n'.join(lines) + '\n')
         with open(ROOT + '/docs/suite.js', 'w') as f:
             f.write('const SUITE = ' + json.dumps({'runs': RUNS, 'rows': page}, indent=1) + ';\n')

@@ -12,10 +12,15 @@ function by function. If Blood were the reason, the translation would be slower.
 
 | Speed compared with ripgrep (higher is faster) | ripgrep (Rust) | bgrep (Blood) | kgrep (Rust) |
 |---|--:|--:|--:|
-| 13 searches, `make bench` | 1.00x | 1.92x | **2.11x** |
-| ripgrep's own benchmark suite, 42 commands, `make suite` | 1.00x | 1.79x | **1.87x** |
+| 13 searches, `make bench` | 1.00x | 1.95x | **2.08x** |
+| ripgrep's own benchmark suite, 42 commands, `make suite` | 1.00x | 1.85x | **1.93x** |
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
+
+kgrep has since gained a few searches that bgrep doesn't have, mostly for text that isn't English. With them it reaches
+**2.64x** on ripgrep's suite. That says nothing about the languages, so the table leaves them out, and `make plain`
+builds kgrep without them. None of the 13 searches uses them.
+
 All results: [the project page](https://giammirove.github.io/kgrep/) and [ripgrep's suite](docs/suite.md).
 
 ## Install
@@ -47,6 +52,7 @@ You need Linux on an x86-64 processor with AVX2, and `rustup`, `clang`, `lld` 16
 | `make suite` | ripgrep's own benchmark suite, on about 5 GB of downloaded data |
 | `make ripgrep-tests` | ripgrep's own 385 tests, on all three programs |
 | `make build` | only the port: `target/release/kgrep` |
+| `make plain` | the port with bgrep's searches only: `work/kgrep-plain` |
 
 ## Tests
 
@@ -56,8 +62,9 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 
 ## What this does and doesn't show
 
-- bgrep isn't always faster than ripgrep. ripgrep wins 6 of the suite's 42 commands: 5 on Russian text, and one near
-  tie. In the worst one it takes 0.24 seconds, bgrep 25 and kgrep 22. kgrep has bgrep's algorithms, so it has their weak spots too.
+- bgrep isn't always faster than ripgrep. ripgrep wins 5 of the suite's 42 commands, all on Russian text. In the worst
+  one it takes 0.25 seconds, bgrep 26 and the plain translation 23. The searches added to kgrep
+  ([`src/faster.rs`](src/faster.rs)) bring that to 0.09. One Linux search is a tie between all of them.
 - Much of the speed comes from using more cores: bgrep and kgrep split one large file between threads, and ripgrep doesn't.
   On one thread, a large file takes about the same time in all three.
 - It is one program on one machine. It says nothing about Blood in general, or about how pleasant either language is.

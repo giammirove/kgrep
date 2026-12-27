@@ -60,8 +60,18 @@ The searching is still bgrep's. These make up for what the replaced parts and Ru
 - Three small functions that Blood's compiler inlines are marked `#[inline(always)]`.
 - `make build` links the C library into the program if the system has it as `libc.a`. That makes startup faster.
 
+## Added for speed
+
+These searches are not in bgrep. They are in `src/faster.rs`, and `make plain` builds kgrep without them.
+
+- The text a match must contain is collected for every alphabet; bgrep collects ASCII only. A line without that text
+  never reaches the regex engine. (`regex_req_lits_walk`)
+- Up to eight words that all have non-ASCII letters, or that ignore case beyond ASCII, are searched in one pass that compares
+  four bytes of each. bgrep compares two, or searches for each word in turn. (`bgrep_drive_alternation_plan`,
+  `bgrep_alt_next_dispatch`, `bgrep_drive_literals_uni_fold_view`)
+
 ## Left out
 
 - macOS, Windows, ARM and WebAssembly code. This port runs on Linux x86-64 only.
-- CPUs without AVX2: the build targets x86-64-v3, as Blood's compiler does by default here.
+- CPUs without AVX2: the build targets x86-64-v3, as Blood's compiler does by default here. kgrep says so and stops (`src/cpu.rs`).
 - Blood's own tests are not ported; the port is compared with the bgrep binary instead.
