@@ -1,0 +1,89 @@
+"""Run ripgrep's own benchmark suite, unmodified, on every program here.
+
+The 25 searches come from benchsuite/benchsuite in ripgrep's source: only the commands that start `rg`
+are used, and `rg` is replaced by each program in turn. Everything runs alternately.
+
+usage: suite.py [RUNS] [NAME PATTERN]    EXTRA="name=/path/to/program ..." adds programs
+"""
+import hashlib, importlib.machinery, importlib.util, json, os, re, statistics, subprocess, sys, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = ROOT + '/work'
+DATA = WORK + '/suite'
+RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
+TOOLS = {'bgrep': WORK + '/bgrep', 'kgrep': ROOT + '/target/release/kgrep', 'ripgrep': WORK + '/ripgrep/rg'}
+TOOLS.update(pair.split('=', 1) for pair in os.environ.get('EXTRA', '').split())
+CORPORA = {'linux': 'Linux source code', 'subtitles_en': 'English subtitles, 1.6 GB', 'subtitles_ru': 'Russian subtitles, 1.7 GB'}
+
+
+def shell(command):
+    print('+', command, flush=True)
+    subprocess.run(['bash', '-o', 'pipefail', '-c', command], check=True, cwd=DATA)
+
+
+def download(suite, names):
+    needs = lambda corpus: any(n.startswith('bench_' + corpus) for n in names)
+    os.makedirs(DATA + '/subtitles', exist_ok=True)
+    if needs('linux') and not os.path.exists(DATA + '/linux.ok'):
+        shell(f'rm -rf linux && git clone -q --depth 1 {suite.LINUX_CLONE} linux && touch linux.ok')
+    if needs('subtitles_ru') and not os.path.exists(DATA + '/subtitles/ru.txt'):
+        shell(f'curl -fsSL --retry 3 {suite.SUBTITLES_RU_URL} | gunzip > ru.part && mv ru.part subtitles/ru.txt')
+    if needs('subtitles_en') and not os.path.exists(DATA + '/subtitles/en.sample.txt'):
+        # The suite searches the first 55 million lines, so the rest is never written to disk.
+        shell(f'(curl -fsSL --retry 3 {suite.SUBTITLES_EN_URL} || true) | (gunzip 2>/dev/null || true) | head -n 55000000 > en.part'
+              ' && test $(wc -l < en.part) = 55000000 && mv en.part subtitles/en.sample.txt')
+
+
+def main():
+    loader = importlib.machinery.SourceFileLoader('benchsuite', WORK + '/ripgrep-src/benchsuite/benchsuite')
+    suite = importlib.util.module_from_spec(importlib.util.spec_from_loader('benchsuite', loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(suite)
+    names = [n for n in vars(suite) if n.startswith('bench_') and re.search(ONLY, n)]
+    download(suite, names)
+    if '--download' in sys.argv: return
+    suite.has_linux = lambda _: True  # the kernel's source, without building it first
+    rows, lines, page = [], [], []
+
+    def say(line):
+        print(line, flush=True)
+        lines.append(line)
+
+    say('| Benchmark | ' + ' | '.join(TOOLS) + ' |\n|---' + '|--:' * len(TOOLS) + '|')
+    for name in names:
+        for command in getattr(suite, name)(DATA).commands:
+            if command.cmd[0] != 'rg': continue
+            label = name[6:] + command.name[2:]
+            kwargs = {**command.kwargs, 'stdin': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+            kwargs['env'] = {**os.environ, **(kwargs.get('env') or {})}
+            kwargs['env'].pop('RIPGREP_CONFIG_PATH', None)
+            results = {}
+            for tool, path in TOOLS.items():  # also warms the file cache
+                p = subprocess.run([path] + command.cmd[1:], stdout=subprocess.PIPE, **kwargs)
+                results[tool] = hashlib.sha256(b'\n'.join(sorted(p.stdout.split(b'\n')))).hexdigest(), p.stdout.count(b'\n')
+            different = [t for t in TOOLS if results[t] != results['ripgrep']]
+            times = {t: [] for t in TOOLS}
+            for i in range(RUNS):
+                order = list(TOOLS)
+                for tool in order[i % len(order):] + order[:i % len(order)]:
+                    start = time.perf_counter()
+                    subprocess.run([TOOLS[tool]] + command.cmd[1:], stdout=subprocess.DEVNULL, **kwargs)
+                    times[tool].append((time.perf_counter() - start) * 1e3)
+            ms = {t: statistics.median(v) for t, v in times.items()}
+            rows.append(ms)
+            corpus = next(c for c in CORPORA if label.startswith(c))
+            page.append({'group': CORPORA[corpus], 'name': label[len(corpus) + 1:].replace('_', ' '), **{t: round(v, 1) for t, v in ms.items()}})
+            note = f' (lines: {", ".join(f"{t} {results[t][1]}" for t in ["ripgrep"] + different)})' if different else ''
+            say(f'| {label}{note} | ' + ' | '.join(f'{ms[t]:.1f}' for t in TOOLS) + ' |')
+    means = {t: statistics.geometric_mean(r['ripgrep'] / r[t] for r in rows) for t in TOOLS}
+    say(f'| **Average speed, ripgrep = 1 (geometric mean, higher is faster)** | ' + ' | '.join(f'**{means[t]:.2f}x**' for t in TOOLS) + ' |')
+    if not ONLY:
+        with open(ROOT + '/docs/suite.md', 'w') as f:
+            f.write(f"# ripgrep's own benchmark suite\n\nMedian of {RUNS} runs in ms. Made by `make suite`.\n"
+                    'The Linux kernel is searched as source, without building it first as the suite asks.\n\n' + '\n'.join(lines) + '\n')
+        with open(ROOT + '/docs/suite.js', 'w') as f:
+            f.write('const SUITE = ' + json.dumps({'runs': RUNS, 'rows': page}, indent=1) + ';\n')
+
+
+main()

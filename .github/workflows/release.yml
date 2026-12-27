@@ -1,0 +1,26 @@
+# Pushing a tag such as v0.1.0 builds kgrep and publishes it as a release, for scripts/install.sh.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    # The oldest Ubuntu available, so that the program also starts on older systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must be the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: make test
+      - run: make dist
+      - name: The install script must work with these files
+        run: |
+          mkdir -p "try/download/$GITHUB_REF_NAME" && cp target/dist/kgrep-* "try/download/$GITHUB_REF_NAME/"
+          KGREP_URL="file://$PWD/try" KGREP_VERSION="$GITHUB_REF_NAME" KGREP_INSTALL_DIR="$PWD/try/bin" sh scripts/install.sh
+          try/bin/kgrep -q constant README.md
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes target/dist/kgrep-*
+        env:
+          GH_TOKEN: ${{ github.token }}
