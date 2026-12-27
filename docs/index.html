@@ -95,6 +95,6 @@ function draw(R,T,facts,chart,table,averages){
 }
 draw(RESULTS.rows,SAME,'facts','chart','table');draw(SUITE.rows,ALL,'suite-facts','suite-chart','suite-table',true);
 $('setup').textContent=`Median of ${RESULTS.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}.`;
-$('suite-setup').textContent=`Median of ${SUITE.runs} runs on the same computer. All programs printed the same lines every time.`;
+$('suite-setup').textContent=`Median of ${SUITE.runs} runs on the same computer. All programs printed the same lines every time. Differences of a few percent are chance: the improvements only change five of the Russian searches, and elsewhere both versions of kgrep take the same time.`;
 </script>
 </html>
