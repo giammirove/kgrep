@@ -66,10 +66,12 @@ pub fn buf_truncate<T>(b: &mut Vec<T>, n: u64) { b.truncate(n as usize) }
 /// Blood's compiler: on `u8` this sets the length to `cap`; on any other type it only reserves room.
 pub fn buf_grow_u8<T>(b: &mut Vec<T>, used: u64, cap: u64) {
     b.truncate(used as usize);
-    b.reserve_exact((cap as usize).saturating_sub(b.len()));
+    if used > 0 || std::any::type_name::<T>() != "u8" { b.reserve_exact((cap as usize).saturating_sub(b.len())); }
     if std::any::type_name::<T>() == "u8" {
         // SAFETY: T is u8, so the two Vec types are the same type.
-        unsafe { &mut *(b as *mut Vec<T> as *mut Vec<u8>) }.resize(cap as usize, 0)
+        let b = unsafe { &mut *(b as *mut Vec<T> as *mut Vec<u8>) };
+        // New memory from the system is zero already, and is not touched before it is used.
+        if used == 0 && cap as usize > b.capacity() { *b = Vec::new(); *b = vec![0; cap as usize] } else { b.resize(cap as usize, 0) }
     }
 }
 /// Grows the length to cover a write past it (a bulk append), and never writes past capacity.

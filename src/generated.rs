@@ -2954,7 +2954,7 @@ pub fn bgrep_long_flag_is_raw_path(mut name: &str) -> bool {
 ((&(*name) == "--file") || (&(*name) == "--ignore-file"))
 }
 pub fn bgrep_check_argv_utf8_impl(mut raw: &[std_bytes_Bytes], mut check_globs: bool, mut target_os: u8) -> Result<(), Fail> {
-let mut spec: cli_Spec = bgrep_cli_spec();
+let mut spec = crate::faster::Options::take();
 let mut tokens: &[std_bytes_Bytes] = raw;
 let mut pattern_flag: bool = false;
 let mut files_mode: bool = false;
@@ -3231,7 +3231,7 @@ return Some((Str::const_new("RIPGREP_CONFIG_PATH"), p, ));
 None
 }
 pub fn bgrep_argv_has_no_config_bytes(mut raw_argv: &[std_bytes_Bytes]) -> bool {
-let mut spec: cli_Spec = bgrep_cli_spec();
+let mut spec = crate::faster::Options::take();
 let mut skip_next: bool = false;
 for b in (raw_argv).iter() {
 let mut a: &[u8] = std_bytes_Bytes_view_of(&(*b));
@@ -3272,7 +3272,7 @@ for b in (raw_argv).iter() {
 out
 }
 pub fn bgrep_normalize_short_eq_bytes(mut raw_argv: &[std_bytes_Bytes]) -> std_Vec<std_bytes_Bytes> {
-let mut spec: cli_Spec = bgrep_cli_spec();
+let mut spec = crate::faster::Options::take();
 let mut out: std_Vec<std_bytes_Bytes> = std_Vec_with_capacity((raw_argv.len() as u64));
 let mut skip_next: bool = false;
 let mut i: u64 = 0u64;
@@ -3468,7 +3468,7 @@ bgrep_format_type_list_from(&defs.items[..])
 }
 pub fn bgrep_parse_argv_bytes(mut raw_argv: &[std_bytes_Bytes]) -> Result<bgrep_Options, Fail> {
 let mut normalized: std_Vec<std_bytes_Bytes> = bgrep_normalize_short_eq_bytes(raw_argv);
-let mut spec: cli_Spec = bgrep_cli_spec();
+let mut spec: cli_Spec = crate::faster::Options::take().into_inner();
 let mut m: cli_Matches = (match (cli_matches_bytes(spec, &normalized.items[..])) { Ok(v) => v,
 Err(e) => match e.open() {
 FailV::cli_Usage(mut u) => {
@@ -14495,6 +14495,7 @@ rt::now_ns()
 } else {
 0u64
 };
+crate::faster::start_helpers(&opts);
 crate::ripgrep::group_patterns(&mut opts);
 if !(matches!(&opts.mode, bgrep_Mode::Files)) { crate::ripgrep::reject_nul(&opts.patterns.items[..], &opts)?; };
 let mut e: bgrep_Engine = bgrep_Engine_new(&opts)?;
@@ -14613,7 +14614,6 @@ if (root_kind == 0x4000_u16) {
 if !(bgrep_Options_is_sorted(&opts)) && (workers > 1u64) && (std_Vec_len(&opts.roots) > 1u64) {
 { let a4_1 = (root).clone(); std_Vec_push(&mut pending_dirs, a4_1) };
 } else {
-if !(bgrep_Options_is_sorted(&opts)) { crate::faster::start_helpers(workers) };
 let mut wo: walk_Options = bgrep_walk_opts(&std_Vec { items: vec![bgrep_path_lossy(std_bytes_Bytes_view_of(&root))] }, &opts, bgrep_gitignore_policy(&opts));
 let mut dir_out: bgrep_ParDirOutcome = bgrep_par_search_dir_cached(std_bytes_Bytes_view_of(&root), prefix_mode, &wo.global_ignore, &wo.excludes.items[..], &opts, &e, color, workers, sink_mode, frag_bytes, &mut totals, &mut sink, &mut ctx)?;
 if dir_out.had_error {
@@ -70226,6 +70226,7 @@ let mut chunk: u64 = if (rem < 65_536_u64) {
 } else {
 65_536_u64
 };
+let mut chunk: u64 = if crate::faster::ON { chunk.min((cap - std_bytes_Bytes_len(&data).min(cap)).max(1_u64)) } else { chunk };
 let mut got: u64 = std_bytes_Bytes_read_from_fd(&mut data, &(*fd), chunk)?;
 if (got == 0_u64) {
 break;

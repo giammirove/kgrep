@@ -80,10 +80,12 @@ For all searches of folders and large files, whatever the pattern:
   whenever they open or close a file. (`own_files`; needs Linux 5.9, and stays shared where that isn't allowed)
 - With several threads, large files in a folder are read. bgrep maps them into memory, which also makes threads wait.
 - One file is searched by up to 8 threads. bgrep uses 4 unless `-j` asks for more. (`bgrep_single_file_workers`)
-- Up to six threads start while the main thread still reads settings and ignore files, the others when there is work for
-  them. bgrep starts all of them right before the search. (`start_helpers`, `Crew`)
-- A thread with several large files left gives
-  half of them to an idle one, also with `-l`, `-t` and other options where bgrep doesn't. (`Share`)
+- Up to six threads start as soon as the options are read, while the main thread still prepares the search and reads ignore
+  files. The others start when there is work for them. bgrep starts all of them right before the search. (`start_helpers`, `Crew`)
+- A thread with several large files left gives half of them to an idle one, also with `-l`, `-t` and other options where
+  bgrep doesn't. (`Share`)
+- The description of all options is built once. bgrep builds it four times per run. (`Options`)
+- Ignore files are read with a buffer of their size. bgrep makes room for 64 KB each time. (`walk_read_fd_bounded_ignore`)
 - The number of processors is asked for once. bgrep reads the container's limits from files several times per run.
 
 One fix: with `-A`, `-B` or `-C` and `--binary`, bgrep loses some `--` lines between files, a different number on every run.

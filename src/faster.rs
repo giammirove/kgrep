@@ -6,9 +6,20 @@
 use crate::generated::*;
 use crate::rt;
 use crate::runtime::*;
+use std::os::unix::ffi::OsStrExt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
 pub const ON: bool = !cfg!(feature = "plain");
+
+/// The description of all options. bgrep builds it four times per run; this keeps the first one.
+pub struct Options(Option<cli_Spec>);
+static OPTIONS: std::sync::Mutex<Option<cli_Spec>> = std::sync::Mutex::new(None);
+impl Options {
+    pub fn take() -> Self { Options(Some(if ON { OPTIONS.lock().unwrap().take() } else { None }.unwrap_or_else(bgrep_cli_spec))) }
+    pub fn into_inner(mut self) -> cli_Spec { self.0.take().unwrap() }
+}
+impl std::ops::Deref for Options { type Target = cli_Spec; fn deref(&self) -> &cli_Spec { self.0.as_ref().unwrap() } }
+impl Drop for Options { fn drop(&mut self) { if ON && self.0.is_some() { *OPTIONS.lock().unwrap() = self.0.take() } } }
 
 thread_local! { static OWN_FILES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
 
@@ -61,18 +72,26 @@ type Job = Box<dyn FnOnce() + Send>;
 static HELPERS: std::sync::Mutex<Vec<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(Vec::new());
 const EARLY_HELPERS: u64 = 6;
 
-/// Starts a few threads while the main thread still reads settings and ignore files for a folder. Starting
-/// one takes about 0.1 ms, a large part of the time that a small project needs.
-pub fn start_helpers(workers: u64) {
-    if ON && workers > 1 { helper(1, workers.min(1 + EARLY_HELPERS)) }
+/// Starts a few threads for a folder while the main thread still prepares the search and reads ignore files.
+/// Starting one takes about 0.1 ms, a large part of the time that a small project needs.
+pub fn start_helpers(o: &bgrep_Options) {
+    let Some(root) = o.roots.items.first() else { return };
+    if !ON || o.threads == 1 || bgrep_Options_is_sorted(o) { return }
+    let files = matches!(o.mode, bgrep_Mode::Files);
+    let folder = if o.implicit_root { files || !bgrep_stdin_is_readable() }
+        else { std::fs::metadata(std::ffi::OsStr::from_bytes(std_bytes_Bytes_view_of(root))).is_ok_and(|m| m.is_dir()) };
+    if folder { helper(1, o.threads) }
 }
-/// Helper `i` of `1..n` starts numbers `2i` and `2i + 1`, so the main thread only starts one.
-fn helper(i: u64, n: u64) {
-    if i >= n { return }
+/// Helper `i` starts numbers `2i` and `2i + 1`, so the main thread only starts one.
+fn helper(i: u64, asked: u64) {
+    if i > EARLY_HELPERS { return }
     // Without a helper the search still works, so a failure to start one is fine.
     let _ = std::thread::Builder::new().spawn(move || {
-        helper(2 * i, n);
-        helper(2 * i + 1, n);
+        // The first one also finds the number of processors, which the main thread will ask for.
+        let n = bgrep_par_threads(asked);
+        if i >= n { return }
+        helper(2 * i, asked);
+        helper(2 * i + 1, asked);
         own_files(None);
         // Has the memory for reading files ready.
         drop(std::hint::black_box(vec![1u8; bgrep_READ_BLOCK as usize]));
