@@ -82,7 +82,7 @@ For all searches of folders and large files, whatever the pattern:
 - Threads that search one large file and print lines don't wait for each other. bgrep works in rounds: each thread searches a
   block, all wait, one prints, and with line numbers the blocks are searched a second time. Here each thread takes the next
   block, numbers and formats its lines in one go, and blocks are printed in order as they get ready. This also works at a
-  terminal, where bgrep uses one thread. Context (`-C`), `--json`, `--stats`, `--vimgrep` and `-m` still use bgrep's way.
+  terminal, where bgrep uses one thread. `--vimgrep`, `-m` and more than 64 lines of context still use bgrep's way.
   (`src/ordered.rs`)
 - One file is searched by up to 8 threads. bgrep uses 4 unless `-j` asks for more. (`bgrep_single_file_workers`)
 - Up to six threads start as soon as the options are read, while the main thread still prepares the search and reads ignore

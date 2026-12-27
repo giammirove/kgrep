@@ -6302,7 +6302,7 @@ std_bytes_Bytes_clear(&mut (*scratch));
 return Ok(hit);
 };
 };
-if (sf_w > 1u64) && !((*opts).passthru) && !(matches!(&shape, bgrep_Shape::Context)) && matches!(&(*opts).limit, None) {
+if (sf_w > 1u64) && !((*opts).passthru) && (!(matches!(&shape, bgrep_Shape::Context)) || crate::ordered::suits(&(*opts), shape)) && matches!(&(*opts).limit, None) {
 let mut early_hit: bool = ((cut > 0u64) && (bgrep_count_block(&std_bytes_Bytes_view_of(&(*scratch))[0u64 as usize..cut as usize], &(*opts), &(*e), Some(1u64))? > 0u64));
 if !(early_hit) || crate::ordered::suits(&(*opts), shape) {
 std_bytes_Bytes_clear(&mut (*scratch));
@@ -9742,7 +9742,7 @@ let mut out_pool: bgrep_PreadBufPool = bgrep_PreadBufPool_new();
 let mut jobs: std_Vec<bgrep_PreadJob> = std_Vec { items: vec![] };
 let mut first_lines: std_Vec<u64> = std_Vec { items: vec![] };
 if crate::ordered::suits(&(*opts), shape) {
-if crate::ordered::search(path, &(*opts), &(*e), cur_w, color, shape, sink_mode, raw_fd, size, !(skip_nul), hold, &mut st, &mut (*sink), &mut (*ctx))? {
+if crate::ordered::search(path, &(*opts), &(*e), &(*paint), cur_w, shape, sink_mode, raw_fd, size, !(skip_nul), hold, &mut st, &mut (*sink), &mut (*ctx))? {
 return Ok(bgrep_finish_stream_ok(path, &(*opts), &(*e), st, size, &mut (*sink), &mut (*ctx), &(*paint), shape, sink_mode)?);
 };
 wave_off = st.base;
