@@ -13,9 +13,9 @@ function by function. If Blood were the reason, the translation would be slower.
 | Average speed on ripgrep's own benchmark suite, 42 searches | ripgrep = 1, higher is faster |
 |---|--:|
 | ripgrep (Rust) | 1.00x |
-| bgrep (Blood) | 1.57x |
-| **kgrep, the same code (Rust)** | **1.66x** |
-| kgrep with [additions](#additions) that are not Blood's code | 3.92x |
+| bgrep (Blood) | 1.66x |
+| **kgrep, the same code (Rust)** | **1.76x** |
+| kgrep with [additions](#additions) that are not Blood's code | 4.29x |
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
 
@@ -62,7 +62,7 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 ## What this does and doesn't show
 
 - bgrep isn't always faster than ripgrep. ripgrep wins 7 of the suite's 42 commands: 5 on Russian text and 2 near ties. In
-  the worst one it takes 0.18 seconds, bgrep about 26 and the plain translation about 23.
+  the worst one it takes 0.18 seconds, bgrep about 24 and the plain translation about 21.
 - Much of the speed comes from using more cores: bgrep and kgrep split one large file between threads, and ripgrep doesn't.
   On one thread, a large file takes about the same time in all three.
 - How the test files lie in memory matters. Up to version 0.1.1 they were searched as downloaded, which made ripgrep up to
@@ -76,14 +76,15 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 
 ## Additions
 
-The kgrep you install also has code that isn't Blood's, in [`src/faster.rs`](src/faster.rs), and is faster than the plain
-translation. This doesn't count in the comparison of the languages. Compared with kgrep 0.1.1, which searched for words
+The kgrep you install also has code that isn't Blood's, in [`src/faster.rs`](src/faster.rs) and
+[`src/ordered.rs`](src/ordered.rs), and is faster than the plain translation. This doesn't count in the comparison of the languages. Compared with kgrep 0.1.1, which searched for words
 no faster than bgrep:
 
 - Large folders: a rare word in the Linux source takes about 20% less time, a very common one about 8% less. Threads no
   longer wait for each other to open files.
-- Large files: a word in 1.6 GB takes about 30% less time, with up to 8 threads instead of 4. This costs about 20% more
-  processor time.
+- Large files: a word in 1.6 GB takes about half the time, and a quarter at a terminal, where bgrep uses one thread. Up to
+  8 threads work on it instead of 4, and they no longer stop after each block to wait for each other. This costs 10 to 20%
+  more processor time.
 - Small projects: about 12% less time. With 8,000 files it is about 4%.
 
 Some patterns without fixed text (`[0-9a-f]{12}`, `\w{15,}`) and some searches for non-English text are several times
