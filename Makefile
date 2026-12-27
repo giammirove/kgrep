@@ -1,10 +1,11 @@
-.PHONY: help build plain bench quick suite test ripgrep-tests verify dist clean
+.PHONY: help build plain bench quick suite languages test ripgrep-tests verify dist clean
 RUNS ?= 11
 
 help:
 	@echo "make bench          build everything, make the test data, compare all three"
 	@echo "make quick          the same with 3 runs per search"
 	@echo "make suite          ripgrep's own benchmark suite on all three, and on the plain translation (5 GB of data)"
+	@echo "make languages      searches in eight languages, on one thread (450 MB of data)"
 	@echo "make build          only build target/release/kgrep"
 	@echo "make plain          build work/kgrep-plain, without the searches that bgrep doesn't have"
 	@echo "make test           unit tests"
@@ -27,7 +28,7 @@ plain:
 	mkdir -p work
 	install -m 755 target/plain/$(TARGET)/release/kgrep work/kgrep-plain
 
-bench: build
+bench: plain
 	sh scripts/fetch.sh
 	python3 scripts/bench.py $(RUNS)
 
@@ -37,6 +38,10 @@ quick:
 suite: build plain
 	sh scripts/fetch.sh
 	python3 scripts/suite.py $(RUNS)
+
+languages: build plain
+	sh scripts/fetch.sh
+	python3 scripts/languages.py
 
 test:
 	cargo test --locked

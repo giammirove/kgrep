@@ -114,7 +114,7 @@ impl Words {
     /// own scanners do well.
     pub fn exact(needles: &std_Vec<std_Vec<u8>>, fold: bool) -> Option<Words> {
         let n = &needles.items;
-        if !ON || fold || n.len() < 4 || n.len() > 8 || n.iter().any(|w| w.items.is_ascii()) {
+        if !ON || fold || n.len() < 2 || n.len() > 8 || n.iter().any(|w| w.items.is_ascii()) {
             return None;
         }
         let windows: Vec<Option<Window>> = n.iter().map(|w| {
@@ -218,31 +218,53 @@ impl Words {
     }
 }
 
-/// One part of a pattern, for `Stream`: a character of a class; any number of them; one or none.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Part { One(u8), Any(u8), Maybe(u8) }
+/// One part of a pattern, for `Stream`: a character of a class; any number of them; one or none;
+/// one of several sequences.
+#[derive(Clone, Debug, PartialEq)]
+enum Part { One(u8), Any(u8), Maybe(u8), Either(Vec<Vec<Part>>) }
 
-/// The same with the characters in a row put together: `Word` is a number in `Stream::words`.
+/// The fewest characters that these parts match.
+fn shortest(parts: &[Part]) -> usize {
+    parts.iter().map(|p| match p {
+        Part::One(_) => 1,
+        Part::Any(_) | Part::Maybe(_) => 0,
+        Part::Either(ways) => ways.iter().map(|w| shortest(w)).min().unwrap_or(0),
+    }).sum()
+}
+
+/// The same as steps to follow. `Word` is a number in `Stream::words` and its length: the characters in
+/// a row, put together. `Keep`, `Back` and `Or` save the places reached so far in a spare row, go
+/// back to them, and add them.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Step { Word(u8, u8), Any(u8), Maybe(u8) }
+enum Step { Word(u8, u8), Any(u8), Maybe(u8), Keep(u8), Back(u8), Or(u8) }
 
 /// Which bytes a character of a class can start with, also as tables for `pshufb`: for every low
 /// half of a byte, a bit for each high half.
 #[derive(Clone, Debug, PartialEq)]
-struct Class { starts: [u64; 4], low: [u8; 16], high: [u8; 16] }
+struct Class { starts: [u64; 4], low: [u8; 16], high: [u8; 16], pairs: Vec<Pair> }
+
+/// For a first byte that has only some of its characters in the class: the second and third bytes that
+/// those have, as bits and as a table for `pshufb`. There is no third for characters of two bytes.
+#[derive(Clone, Debug, PartialEq)]
+struct Pair { first: u8, next: Vec<(u64, [u8; 16])> }
+
+/// A class with more first bytes like that counts them as in the class.
+const MAX_PAIRS: usize = 4;
 
 /// Finds the lines that may match a pattern made of character classes, such as `\w{5}\s+\w{5}`.
 /// It follows 64 starting places at the same time: one bit for each character, and a step of the
 /// pattern is a shift, or an addition whose carry runs through a class. The idea is from Parabix
 /// (Cameron et al., "Bitwise Data Parallelism in Regular Expression Matching", 2014).
 /// It only picks lines. The regex engine still decides, so finding too many is fine:
-/// a character outside ASCII counts as in the class if any character with its first byte is.
+/// a character of three bytes counts as in the class if each of its bytes fits, one of four bytes
+/// if the first does.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Stream { classes: Vec<Class>, words: Vec<Vec<u8>>, steps: Vec<Step> }
+pub struct Stream { classes: Vec<Class>, words: Vec<Vec<u8>>, steps: Vec<Step>, spare: usize }
 
-const MAX_CLASSES: usize = 6;
-const MAX_WORDS: usize = 8;
-const MAX_STEPS: usize = 32;
+const MAX_CLASSES: usize = 16;
+const MAX_WORDS: usize = 24;
+const MAX_STEPS: usize = 64;
+const MAX_SPARE: usize = 8;
 /// How many groups of 64 characters go through each step of the pattern before the next step.
 const WORDS: usize = if cfg!(test) { 3 } else { 256 };
 
@@ -250,64 +272,105 @@ impl Stream {
     /// `lines` is false when a match can hold a line break, or lines end otherwise.
     pub fn new(p: &regex_Parsed, lines: bool) -> Option<Box<Stream>> {
         if !ON || !lines { return None }
-        let mut b = Builder { p, classes: Vec::new(), run: Vec::new(), best: Vec::new(), left: 1000 };
+        let mut b = Builder { p, classes: Vec::new(), run: Vec::new(), best: Vec::new(), left: 1000, broken: false };
         b.walk(p.root, 0);
         b.end_run();
-        let ones = b.best.iter().filter(|s| matches!(s, Part::One(_))).count();
-        if ones < 3 { return None }
-        let mut s = Stream { classes: b.classes, words: Vec::new(), steps: Vec::new() };
-        let mut i = 0;
-        while i < b.best.len() && s.steps.len() < MAX_STEPS {
-            let word: Vec<u8> = b.best[i..].iter().map_while(|p| match p { Part::One(c) => Some(*c), _ => None }).take(32).collect();
-            i += word.len().max(1);
-            s.steps.push(match b.best[i - 1] {
-                Part::Any(c) => Step::Any(c),
-                Part::Maybe(c) => Step::Maybe(c),
-                Part::One(_) => {
-                    let n = word.len() as u8;
-                    let at = s.words.iter().position(|w| *w == word).unwrap_or(s.words.len());
-                    if at == MAX_WORDS { break }
-                    if at == s.words.len() { s.words.push(word) }
-                    Step::Word(at as u8, n)
-                }
-            });
+        let mut s = Stream { classes: b.classes, words: Vec::new(), steps: Vec::new(), spare: 0 };
+        // A shorter pattern finds more lines, not fewer, so it can stop where it gets too long.
+        let mut used = 0;
+        while used < b.best.len() {
+            let len = word(&b.best[used..]).len().max(1);
+            let steps = s.steps.len();
+            if !s.add(&b.best[used..used + len], 0) {
+                s.steps.truncate(steps);
+                break;
+            }
+            used += len;
         }
-        // The last step must be a word, see `follow`. A shorter pattern finds more lines, not fewer.
-        while !matches!(s.steps.last(), Some(Step::Word(..))) { s.steps.pop(); }
-        Some(Box::new(s))
+        (shortest(&b.best[..used]) >= 2).then(|| Box::new(s))
+    }
+
+    /// Adds steps for these parts; false if that's too many. Spare rows from `spare` on are free.
+    fn add(&mut self, parts: &[Part], spare: usize) -> bool {
+        let mut i = 0;
+        while i < parts.len() {
+            match &parts[i] {
+                Part::Any(c) => self.steps.push(Step::Any(*c)),
+                Part::Maybe(c) => self.steps.push(Step::Maybe(*c)),
+                Part::One(_) => {
+                    let word = word(&parts[i..]);
+                    i += word.len() - 1;
+                    let len = word.len() as u8;
+                    let at = self.words.iter().position(|w| *w == word).unwrap_or(self.words.len());
+                    if at == MAX_WORDS { return false }
+                    if at == self.words.len() { self.words.push(word) }
+                    self.steps.push(Step::Word(at as u8, len));
+                }
+                Part::Either(ways) => {
+                    if spare + 2 > MAX_SPARE { return false }
+                    self.spare = self.spare.max(spare + 2);
+                    let (start, ends) = (spare as u8, spare as u8 + 1);
+                    self.steps.push(Step::Keep(start));
+                    for (n, way) in ways.iter().enumerate() {
+                        if n > 0 {
+                            self.steps.push(Step::Keep(ends));
+                            self.steps.push(Step::Back(start));
+                        }
+                        if !self.add(way, spare + 2) { return false }
+                        if n > 0 { self.steps.push(Step::Or(ends)) }
+                    }
+                }
+            }
+            if self.steps.len() > MAX_STEPS { return false }
+            i += 1;
+        }
+        true
     }
 
     pub fn scan<'a>(&'a self, data: &'a [u8]) -> Scan<'a> {
-        let most = (data.len() / 64 + 1).min(WORDS);
+        let most = (data.len() / 64 + 2).min(WORDS);
         let row = || vec![0u64; most + 1];
         Scan {
             stream: self, data, most, next: 0, hits: 0, base: vec![0; most + 1], place: 0, end: 0,
             class: self.classes.iter().map(|_| row()).collect(), rest: [0; MAX_CLASSES], count: 0, rest_base: 0,
-            ends: self.words.iter().map(|_| row()).collect(), at: row(), to: row(), carry: [0; MAX_STEPS],
+            ends: self.words.iter().map(|_| row()).collect(), at: row(), to: row(), spare: (0..self.spare).map(|_| row()).collect(), carry: [0; MAX_STEPS], ended: false,
         }
     }
 }
 
-struct Builder<'a> { p: &'a regex_Parsed, classes: Vec<Class>, run: Vec<Part>, best: Vec<Part>, left: usize }
+/// The classes of the single characters that `parts` starts with.
+fn word(parts: &[Part]) -> Vec<u8> {
+    parts.iter().map_while(|p| match p { Part::One(c) => Some(*c), _ => None }).take(32).collect()
+}
+
+/// `broken` is set when something in the pattern can't be followed.
+struct Builder<'a> { p: &'a regex_Parsed, classes: Vec<Class>, run: Vec<Part>, best: Vec<Part>, left: usize, broken: bool }
 
 impl Builder<'_> {
     /// Keeps the longest part of the pattern without anything a `Stream` can't follow.
     fn end_run(&mut self) {
+        self.broken = true;
         let mut run = std::mem::take(&mut self.run);
         // A match can start anywhere, so what may be left out at either end says nothing.
-        while matches!(run.last(), Some(Part::Any(_) | Part::Maybe(_))) { run.pop(); }
-        let first = run.iter().position(|s| matches!(s, Part::One(_))).unwrap_or(run.len());
+        while run.last().is_some_and(|p| shortest(std::slice::from_ref(p)) == 0) { run.pop(); }
+        let first = run.iter().position(|p| shortest(std::slice::from_ref(p)) > 0).unwrap_or(run.len());
         run.drain(..first);
         if let [Part::One(a), Part::Any(b), ..] = run[..] {
             if a == b { run.remove(1); }
         }
-        let ones = |r: &[Part]| r.iter().filter(|s| matches!(s, Part::One(_))).count();
-        if ones(&run) > ones(&self.best) { self.best = run }
+        if shortest(&run) > shortest(&self.best) { self.best = run }
     }
 
-    fn push(&mut self, s: Part) {
-        if self.run.len() == 500 { self.end_run() }
-        self.run.push(s);
+    fn push(&mut self, p: Part) { self.run.push(p) }
+
+    /// The parts of `id` on their own, or none if they can't be followed.
+    fn way(&mut self, id: u64, depth: u64) -> Option<Vec<Part>> {
+        let (run, best) = (std::mem::take(&mut self.run), std::mem::take(&mut self.best));
+        let broken = std::mem::replace(&mut self.broken, false);
+        self.walk(id, depth);
+        let way = std::mem::replace(&mut self.run, run);
+        self.best = best;
+        (!std::mem::replace(&mut self.broken, broken)).then_some(way)
     }
 
     fn class(&mut self, set: u64) -> Option<u8> {
@@ -331,9 +394,28 @@ impl Builder<'_> {
                 if lo <= to && from <= hi { add(b) }
             }
         }
-        if let Some(i) = self.classes.iter().position(|c| c.starts == starts) { return Some(i as u8) }
+        let ranges = &self.p.sets[set as usize].ranges;
+        let mut pairs: Vec<Pair> = Vec::new();
+        for b in (0xc2..=0xefu64).filter(|b| starts[3] >> (b % 64) & 1 == 1) {
+            // The bits after the first byte: 6 or 12 of them.
+            let (from, bits) = if b < 0xe0 { ((b & 31) << 6, 6) } else { ((b & 15) << 12, 12) };
+            let (mut second, mut third) = (0u64, 0u64);
+            for r in ranges {
+                for c in r.lo.max(from)..r.hi.min(from + (1 << bits)) {
+                    second |= 1 << (c >> (bits - 6) & 63);
+                    third |= 1 << (c & 63);
+                }
+            }
+            let next = if bits == 6 { vec![second] } else { vec![second, third] };
+            if next.iter().all(|&n| n == !0) { continue }
+            let table = |n: u64| (0..64).filter(|i| n >> i & 1 == 1).fold([0u8; 16], |mut t, i| { t[i & 15] |= 1 << (i >> 4); t });
+            pairs.push(Pair { first: b as u8, next: next.into_iter().map(|n| (n, table(n))).collect() });
+        }
+        if pairs.len() > MAX_PAIRS { pairs.clear() }
+        for p in &pairs { starts[3] &= !(1 << (p.first % 64)) }
+        if let Some(i) = self.classes.iter().position(|c| c.starts == starts && c.pairs == pairs) { return Some(i as u8) }
         if self.classes.len() == MAX_CLASSES { return None }
-        let mut c = Class { starts, low: [0; 16], high: [0; 16] };
+        let mut c = Class { starts, low: [0; 16], high: [0; 16], pairs };
         for b in (0..256usize).filter(|b| starts[b / 64] >> (b % 64) & 1 == 1) {
             let half = if b < 128 { &mut c.low } else { &mut c.high };
             half[b & 15] |= 1 << (b >> 4 & 7);
@@ -368,7 +450,17 @@ impl Builder<'_> {
                     _ if max == min => {}
                     Some(c) if *max == *min + 1 => self.push(Part::Maybe(c)),
                     Some(c) => self.push(Part::Any(c)),
+                    None if *max - *min <= 3 => match self.way(*body, depth + 1) {
+                        Some(way) => (*min..*max).for_each(|_| self.push(Part::Either(vec![way.clone(), Vec::new()]))),
+                        None => self.end_run(),
+                    },
                     None => self.end_run(),
+                }
+            }
+            regex_Part::Choice { kids } => {
+                match kids.iter().map(|&k| self.way(k, depth + 1)).collect::<Option<Vec<_>>>() {
+                    Some(ways) if !ways.is_empty() => self.push(Part::Either(ways)),
+                    _ => self.end_run(),
                 }
             }
             _ => self.end_run(),
@@ -388,6 +480,7 @@ pub struct Scan<'a> {
     ends: Vec<Vec<u64>>,
     at: Vec<u64>,
     to: Vec<u64>,
+    spare: Vec<Vec<u64>>,
     carry: [u64; MAX_STEPS],
     /// The byte where each word of a row starts, the word of `at` to look at next, and where it ends.
     base: Vec<usize>,
@@ -397,6 +490,8 @@ pub struct Scan<'a> {
     rest: [u64; MAX_CLASSES],
     count: u32,
     rest_base: usize,
+    /// Whether the characters after the last one are in a row: a match can end just before them.
+    ended: bool,
 }
 
 /// The bits `n` places up, with those that come from the word before. `n` is 1 to 63.
@@ -416,13 +511,14 @@ impl Scan<'_> {
                 }
                 let n = found.trailing_zeros();
                 *found &= *found - 1;
-                let at = self.byte_of(self.base[self.place], n) as u64;
+                // The match ends before this character, so the one before is in the line.
+                let at = (self.byte_of(self.base[self.place], n) as u64).saturating_sub(1);
                 if at >= from {
                     self.hits += 1;
                     return at;
                 }
             }
-            if self.next >= self.data.len() && self.count == 0 { return self.data.len() as u64 }
+            if self.ended { return self.data.len() as u64 }
             let n = self.read();
             self.follow(n);
             (self.place, self.end) = (1, n + 1);
@@ -483,7 +579,8 @@ impl Scan<'_> {
             self.count = have + new - 64;
             self.rest_base = if self.count == 0 { at + 64 } else { at + nth_bit(first, used) as usize };
         }
-        if n < self.most && self.count > 0 {
+        if n < self.most {
+            self.ended = true;
             n += 1;
             self.base[n] = self.rest_base;
             for (row, rest) in self.class.iter_mut().zip(&mut self.rest) { row[n] = std::mem::take(rest) }
@@ -493,7 +590,7 @@ impl Scan<'_> {
     }
 
     /// Follows the pattern through `n` words, one step at a time. A bit in `at` means that the
-    /// steps so far can match up to there; after the last step, that a match ends with this character.
+    /// steps so far can match up to there, without that character.
     #[inline(never)]
     fn follow(&mut self, n: usize) {
         for (word, ends) in self.stream.words.iter().zip(&mut self.ends) {
@@ -506,23 +603,19 @@ impl Scan<'_> {
                 }
             }
         }
-        let last = self.stream.steps.len() - 1;
-        for (i, (step, carry)) in self.stream.steps.iter().zip(&mut self.carry).enumerate() {
+        self.at[1..=n].fill(!0);
+        for (step, carry) in self.stream.steps.iter().zip(&mut self.carry) {
             match *step {
                 Step::Word(w, len) => {
-                    let ends = &self.ends[w as usize][..=n];
                     self.at[0] = *carry;
                     *carry = self.at[n];
-                    let rows = self.to[1..=n].iter_mut().zip(self.at[..=n].windows(2)).zip(ends.windows(2));
-                    match (i == 0, i == last) {
-                        (true, true) => rows.for_each(|((to, _), e)| *to = e[1]),
-                        (true, false) => rows.for_each(|((to, _), e)| *to = up(e, 1)),
-                        (false, false) => rows.for_each(|((to, at), e)| *to = up(at, len as u32) & up(e, 1)),
-                        (false, true) if len == 1 => rows.for_each(|((to, at), e)| *to = at[1] & e[1]),
-                        (false, true) => rows.for_each(|((to, at), e)| *to = up(at, len as u32 - 1) & e[1]),
-                    }
+                    let rows = self.to[1..=n].iter_mut().zip(self.at[..=n].windows(2)).zip(self.ends[w as usize][..=n].windows(2));
+                    rows.for_each(|((to, at), e)| *to = up(at, len as u32) & up(e, 1));
                     std::mem::swap(&mut self.at, &mut self.to);
                 }
+                Step::Keep(s) => self.spare[s as usize][1..=n].copy_from_slice(&self.at[1..=n]),
+                Step::Back(s) => self.at[1..=n].copy_from_slice(&self.spare[s as usize][1..=n]),
+                Step::Or(s) => self.at[1..=n].iter_mut().zip(&self.spare[s as usize][1..=n]).for_each(|(a, b)| *a |= b),
                 Step::Any(c) => {
                     let mut add = *carry != 0;
                     for (at, &run) in self.at[1..=n].iter_mut().zip(&self.class[c as usize][1..=n]) {
@@ -600,6 +693,27 @@ fn classify(d: &[u8; 64], classes: &[Class], out: &mut [u64; MAX_CLASSES]) -> u6
             let m = _mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_set1_epi8(-64), v)) as u32;
             inner |= (m as u64) << (half * 32);
         }
+        // A character can also start in the last byte.
+        if inner != 0 || d[63] >= 0xc0 {
+            for (c, out) in classes.iter().zip(&mut *out) {
+                for p in &c.pairs {
+                    let v = [0, 32].map(|at| _mm256_loadu_si256(d.as_ptr().add(at).cast()));
+                    let bits = |m: [__m256i; 2]| _mm256_movemask_epi8(m[0]) as u32 as u64 | (_mm256_movemask_epi8(m[1]) as u32 as u64) << 32;
+                    let mut starts = bits(v.map(|v| _mm256_cmpeq_epi8(v, _mm256_set1_epi8(p.first as i8))));
+                    if starts == 0 { continue }
+                    for (n, (_, high)) in p.next.iter().enumerate() {
+                        let fits = bits(v.map(|v| {
+                            let flipped = _mm256_xor_si256(v, _mm256_set1_epi8(-128));
+                            let bit = _mm256_shuffle_epi8(bit, _mm256_and_si256(_mm256_srli_epi16::<4>(v), _mm256_set1_epi8(15)));
+                            _mm256_cmpeq_epi8(_mm256_and_si256(_mm256_shuffle_epi8(table(high), flipped), bit), bit)
+                        }));
+                        // Bytes after the last one here aren't known, so they fit.
+                        starts &= !(!fits >> (n + 1));
+                    }
+                    *out |= starts;
+                }
+            }
+        }
         return inner;
     }
     #[allow(unreachable_code)]
@@ -608,6 +722,10 @@ fn classify(d: &[u8; 64], classes: &[Class], out: &mut [u64; MAX_CLASSES]) -> u6
         for (i, &b) in d.iter().enumerate() {
             for (c, out) in classes.iter().zip(&mut *out) {
                 *out |= (c.starts[b as usize / 64] >> (b % 64) & 1) << i;
+                for p in c.pairs.iter().filter(|p| p.first == b) {
+                    let fits = |(n, next): (usize, &(u64, [u8; 16]))| d.get(i + n + 1).is_none_or(|b| b & 0xc0 == 0x80 && next.0 >> (b & 63) & 1 == 1);
+                    *out |= (p.next.iter().enumerate().all(fits) as u64) << i;
+                }
             }
             inner |= ((b & 0xc0 == 0x80) as u64) << i;
         }
@@ -670,13 +788,18 @@ mod tests {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             (seed >> 33) as usize % n
         };
-        let classes = [r"\w", r"\s", r"\d", r"[^a]", "[a-c1]", "[а-я]", "a", "b", " ", "я", ".", r"\S", r"\W", "[é😀]"];
+        let classes = [r"\w", r"\s", r"\d", r"[^a]", "[a-c1]", "[а-я]", "a", "b", " ", "я", ".", r"\S", r"\W", "[é😀]", "[аея]", "[^я]", "[日本]", "[^本]"];
         let counts = ["", "", "", "+", "+", "*", "?", "?", "{2,3}", "{2}", "{5}", "{3,}", "{1,3}", "{40}", "{64}", "{70}"];
-        let texts = ["ab1 ", "abc ", "я1a ", "é😀a ", "a "];
+        let texts = ["ab1 ", "abc ", "я1a ", "é😀a ", "日本語a", "a "];
         let (mut streams, mut lines, mut matches, mut skipped) = (0, 0, 0, 0);
         for round in 0..6000 {
             let part = |next: &mut dyn FnMut(usize) -> usize| format!("{}{}", classes[next(classes.len())], counts[next(counts.len())]);
-            let pattern: String = (0..1 + next(6)).map(|_| part(&mut next)).collect();
+            let pattern: String = (0..1 + next(6)).map(|_| match next(8) {
+                0 => format!("({}|{}{})", part(&mut next), part(&mut next), part(&mut next)),
+                1 => format!("({}{}){}", part(&mut next), part(&mut next), ["", "?", "{2}", "{1,3}", "+"][next(5)]),
+                2 => format!("({}|({}|{})?{}|)", part(&mut next), part(&mut next), part(&mut next), part(&mut next)),
+                _ => part(&mut next),
+            }).collect();
             let Ok(parsed) = bgrep_parse_engine(&pattern, false) else { panic!("{pattern}") };
             let Some(stream) = Stream::new(&parsed, true) else { continue };
             streams += 1;
@@ -727,7 +850,7 @@ mod tests {
         let cases = [
             (r"a{2}b?c", "aabc"), (r"a{2}b?c", "aac"), (r"a[bc]?d?a{2}", "abdaa"), (r"a\d+b{2}", "a123456bb"),
             (r"\w{3}\s+\w{3}", "abc   déf"), (r"a[日月]{2}b", "a日月b"), (r"a—?b—?c", "a—b—c"), (r"[a-f]{40}x", "abcdefabcdabcdefabcdabcdefabcdabcdefabcdx"),
-            (r"a😀+b?a{2}", "a😀😀😀baa"), (r"a\d*b\d*c", "a12b34c"), (r"a\d*b\d*c", "abc"),
+            (r"a😀+b?a{2}", "a😀😀😀baa"), (r"a\d*b\d*c", "a12b34c"), (r"a\d*b\d*c", "abc"), (r"(ab|c)d(e|fg|)ab", "cdfgab"), (r"(ab|c)d(e|fg|)ab", "abdab"), (r"(a|b(c|dd))x{2}(yz)?q", "bddxxyzq"), (r"(a|b(c|dd))x{2}(yz)?q", "axxq"), (r"(\d+|\w{3}) ab(,c){1,3}", "123 ab,c,c"), (r"[аеиоу]{3}", "аиу"), (r"[一二三四五六七八九十]{3}", "二九四"), (r"[ァ-ヶ]{2}[日本]", "ンカ本"), (r"a[😀]b", "a😀b"), (r"[а-я]{4}", "ндст"), (r"[^я]б[жы]", "абы"), (r"[α-ω]+\s[é]a", "αβψω éa"),
         ];
         for (pattern, text) in cases {
             let Ok(parsed) = bgrep_parse_engine(pattern, false) else { panic!("{pattern}") };

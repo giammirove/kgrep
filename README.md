@@ -10,17 +10,14 @@
 To find out, this repository holds the same program in Rust: the same algorithms and data structures, translated
 function by function. If Blood were the reason, the translation would be slower. It isn't:
 
-| Speed compared with ripgrep (higher is faster) | ripgrep (Rust) | bgrep (Blood) | kgrep (Rust) |
-|---|--:|--:|--:|
-| 13 searches, `make bench` | 1.00x | 1.95x | **2.08x** |
-| ripgrep's own benchmark suite, 42 commands, `make suite` | 1.00x | 1.85x | **1.93x** |
+| Average speed on ripgrep's own benchmark suite, 42 searches | ripgrep = 1, higher is faster |
+|---|--:|
+| ripgrep (Rust) | 1.00x |
+| bgrep (Blood) | 1.72x |
+| **kgrep, the same code (Rust)** | **1.81x** |
+| kgrep with [additions](#additions) that are not Blood's code | 2.86x |
 
 **bgrep is fast because of how it is written, not because of the language it is written in.**
-
-kgrep has since gained a few searches that bgrep doesn't have, for text that isn't English and for patterns without
-fixed text. With them it reaches
-**2.64x** on ripgrep's suite. That says nothing about the languages, so the table leaves them out, and `make plain`
-builds kgrep without them. None of the 13 searches uses them.
 
 All results: [the project page](https://giammirove.github.io/kgrep/) and [ripgrep's suite](docs/suite.md).
 
@@ -49,10 +46,11 @@ You need Linux on an x86-64 processor with AVX2, and `rustup`, `clang`, `lld` 16
 
 | Command | What it does |
 |---|---|
-| `make bench` | the 13 searches above |
-| `make suite` | ripgrep's own benchmark suite, on about 5 GB of downloaded data |
+| `make bench` | 13 searches picked for this project |
+| `make suite` | ripgrep's own benchmark suite, the table above, on about 5 GB of downloaded data |
 | `make ripgrep-tests` | ripgrep's own 385 tests, on all three programs |
 | `make build` | only the port: `target/release/kgrep` |
+| `make languages` | searches in eight languages, on about 450 MB of downloaded data |
 | `make plain` | the port with bgrep's searches only: `work/kgrep-plain` |
 
 ## Tests
@@ -63,9 +61,8 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 
 ## What this does and doesn't show
 
-- bgrep isn't always faster than ripgrep. ripgrep wins 5 of the suite's 42 commands, all on Russian text. In the worst
-  one it takes 0.25 seconds, bgrep 26 and the plain translation 23. The searches added to kgrep
-  ([`src/faster.rs`](src/faster.rs)) bring that to 0.09. One Linux search is a tie between all of them.
+- bgrep isn't always faster than ripgrep. ripgrep wins 7 of the suite's 42 commands: 5 on Russian text and 2 near ties. In
+  the worst one it takes 0.25 seconds, bgrep about 25 and the plain translation about 22.
 - Much of the speed comes from using more cores: bgrep and kgrep split one large file between threads, and ripgrep doesn't.
   On one thread, a large file takes about the same time in all three.
 - It is one program on one machine. It says nothing about Blood in general, or about how pleasant either language is.
@@ -73,6 +70,19 @@ The plain translation failed the same 32 as bgrep. The code that fixes them is n
 - The Rust needed `unsafe` to skip bounds checks in places where Blood's compiled code has none.
 - Blood's runtime and standard library had to be replaced in part. [DEVIATIONS.md](DEVIATIONS.md) lists every difference.
 - bgrep is built from the exact commit that was translated. The released bgrep 0.1.9 is older and slower.
+
+## Additions
+
+The kgrep you install also has a few searches that bgrep doesn't have, in [`src/faster.rs`](src/faster.rs). They were
+written to fix slow cases found with ripgrep's suite, so their average there says little about everyday use. 11 of the 42
+commands got faster, the others are unchanged:
+
+- Searching for a word, or for a pattern with some fixed text, is **no faster** than in the plain translation.
+- Some patterns without fixed text (`[0-9a-f]{12}`, `\w{15,}`) and some searches for non-English text are several times faster.
+- A few searches get slower, such as `[A-Z]{5,}` on Russian text.
+
+[docs/languages.md](docs/languages.md) has examples in eight languages, with those that ripgrep wins. `make plain` builds
+kgrep without the additions.
 
 ## Related work
 

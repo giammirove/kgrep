@@ -9,7 +9,7 @@ WORK = ROOT + '/work'
 RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 11
 TOOLS = {
     'bgrep': WORK + '/bgrep',
-    'kgrep': ROOT + '/target/release/kgrep',
+    'kgrep': WORK + '/kgrep-plain',  # only bgrep's own searches, without src/faster.rs
     'ripgrep': WORK + '/ripgrep/rg',
 }
 LOG, GZ = WORK + '/log.txt', WORK + '/log.gz'
