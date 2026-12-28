@@ -17,7 +17,7 @@ cells! { u8, at::AtomicU8; u32, at::AtomicU32; u64, at::AtomicU64; i32, at::Atom
 impl Cell for bool { type A = at::AtomicBool;
     fn new(self) -> at::AtomicBool { at::AtomicBool::new(self) } fn load(a: &at::AtomicBool, o: at::Ordering) -> bool { a.load(o) } fn store(a: &at::AtomicBool, v: bool, o: at::Ordering) { a.store(v, o) }
     fn add(_: &at::AtomicBool, _: bool, _: at::Ordering) -> bool { unreachable!() } fn sub(_: &at::AtomicBool, _: bool, _: at::Ordering) -> bool { unreachable!() } }
-pub struct std_sync_Atomic<T: Cell>(T::A);
+pub struct std_sync_Atomic<T: Cell>(pub T::A);
 pub fn std_sync_Atomic_new<T: Cell>(v: T) -> std_sync_Atomic<T> { std_sync_Atomic(v.new()) }
 #[inline] pub fn std_sync_Atomic_load<T: Cell>(a: &std_sync_Atomic<T>, o: std_sync_Ordering) -> T { T::load(&a.0, ord(o)) }
 #[inline] pub fn std_sync_Atomic_store<T: Cell>(a: &std_sync_Atomic<T>, v: T, o: std_sync_Ordering) { T::store(&a.0, v, ord(o)) }

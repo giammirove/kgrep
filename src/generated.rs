@@ -6302,6 +6302,10 @@ std_bytes_Bytes_clear(&mut (*scratch));
 return Ok(hit);
 };
 };
+if let Some(hit) = crate::ordered::limited(path, &(*opts), &(*e), &paint, sf_w, origin, shape, sink_mode, raw_fd, size, if bool_skip_nul { bgrep_CHUNK } else { bgrep_READ_BLOCK }, &mut (*sink), &mut (*ctx))? {
+std_bytes_Bytes_clear(&mut (*scratch));
+return Ok(hit);
+};
 if (sf_w > 1u64) && !((*opts).passthru) && (!(matches!(&shape, bgrep_Shape::Context)) || crate::ordered::suits(&(*opts), shape)) && matches!(&(*opts).limit, None) {
 let mut early_hit: bool = ((cut > 0u64) && (bgrep_count_block(&std_bytes_Bytes_view_of(&(*scratch))[0u64 as usize..cut as usize], &(*opts), &(*e), Some(1u64))? > 0u64));
 if !(early_hit) || crate::ordered::suits(&(*opts), shape) {
@@ -6535,6 +6539,9 @@ return Ok(hit);
 let mut bytes: std_bytes_Bytes = std::mem::replace(&mut (*scratch), std_bytes_Bytes { data: Vec::new(), len: 0 });
 (*scratch) = std_bytes_Bytes_new();
 return Ok(bgrep_search_compressed_stdin(path, &(*opts), &(*e), color, shape, bytes, &head.items[..], &mut (*sink), &mut (*ctx), sink_mode)?);
+};
+if let Some(hit) = crate::ordered::redirected(path, &(*opts), &(*e), &paint, shape, sink_mode, &mut (*sink), &mut (*ctx))? {
+return Ok(hit);
 };
 Ok(bgrep_huge_search_serial(path, &(*opts), &(*e), &mut (*scratch), &mut (*sink), &mut (*ctx), &paint, shape, &fd0, 0u64, bgrep_PathOrigin::Explicit, 65536u64, sink_mode)?)
 }
@@ -7826,6 +7833,12 @@ let mut ctx_ok: bool = (!(matches!(&shape, bgrep_Shape::Context)) || (((*opts).b
 if (workers > 1u64) && !((*opts).passthru) && !((huge_line && ((*opts).json || (*opts).vimgrep))) && (size >= bgrep_PAR_HUGE_MIN) && ctx_ok && (!(matches!(&sink_mode, bgrep_SinkMode::LineFlush)) || crate::ordered::suits(&(*opts), shape)) && matches!(&(*opts).limit, None) {
 return Ok(bgrep_huge_search_par(path, &(*opts), &(*e), workers, origin, &mut (*carry), &mut (*sink), &mut (*ctx), &(*paint), shape, &(*fd), raw_fd, size, sink_mode)?);
 };
+if !(huge_line) {
+if let Some(hit) = crate::ordered::limited(path, &(*opts), &(*e), &(*paint), workers, origin, shape, sink_mode, raw_fd, size, read_step, &mut (*sink), &mut (*ctx))? {
+std_bytes_Bytes_clear(&mut (*carry));
+return Ok(hit);
+};
+};
 if let Some(mut hit) = bgrep_try_search_huge_mapped_lines(path, &(*opts), &(*e), &(*fd), size, origin, &mut (*carry), &mut (*sink), &mut (*ctx), &(*paint), shape, sink_mode)? {
 return Ok(hit);
 };
@@ -8078,6 +8091,7 @@ bgrep_late_nul_hold(&(*opts), origin, shape)
 };
 let mut align_nul: bool = ((hold == 0u64) && bgrep_chunk_aligns_nul(&(*opts), origin, skip_nul, read_step, size));
 let mut no_term_before: u64 = 0u64;
+let mut helper = crate::ordered::Helper::new(&(*opts), shape, size, read_step);
 let mut head: u64 = 0u64;
 let mut direct_count: bool = bgrep_is_count_only(&(*opts));
 let mut direct_human: bool = (!(direct_count) && (bgrep_is_direct_human(&(*opts), (*paint).fmt.color, shape) || bgrep_is_direct_only_match(&(*opts), (*paint).fmt.color, shape, &(*e))));
@@ -8222,9 +8236,19 @@ if (head > 0u64) && ((std_bytes_Bytes_cap(&(*carry)) - std_bytes_Bytes_len(&(*ca
 std_bytes_Bytes_consume(&mut (*carry), head);
 head = 0u64;
 };
+if !(check_first_bom) && !((*acc).active) && helper.help(path, &(*opts), &(*e), &(*paint), shape, sink_mode, std_os_BorrowedFd_raw_fd(std_os_Fd_borrow(&(*fd))), &mut st, &mut (*carry), &mut (*sink), &mut (*ctx))? {
+from = 0u64;
+continue;
+};
 let mut prev: u64 = std_bytes_Bytes_len(&(*carry));
 let mut avail_pre: u64 = (prev - head);
-let mut got: u64 = if (read_step > bgrep_READ_BLOCK) {
+if (from > prev) {
+from = prev;
+};
+let mut nul_piece: u64 = helper.take(&mut (*carry));
+let mut got: u64 = if (nul_piece > 0u64) {
+nul_piece
+} else if (read_step > bgrep_READ_BLOCK) {
 let mut spare: u64 = if (std_bytes_Bytes_cap(&(*carry)) > prev) && ((std_bytes_Bytes_cap(&(*carry)) - prev) >= bgrep_READ_BLOCK) {
 1u64
 } else if (avail_pre >= read_step) {
@@ -30067,6 +30091,9 @@ return Ok(bgrep_no_hit());
 };
 let mut shape: bgrep_Shape = bgrep_file_shape(&(*(*run).opts));
 let mut paint: bgrep_Paint = bgrep_make_paint(shown, &(*(*run).opts), cfg.color, shape);
+if (size <= crate::ordered::SORTED_MAX) {
+if let Some(hit) = crate::ordered::in_folder(shown, &(*(*run).opts), &(*(*run).engine), &paint, shape, std_os_BorrowedFd_raw_fd(std_os_Fd_borrow(&fd)), size, &mut (*out), &mut (*w).ctx)? { return Ok(hit) };
+};
 let mut st: bgrep_StreamState = bgrep_StreamState { base: 0u64, line_no: 1u64, remaining: bgrep_file_limit(&(*(*run).opts)), matched_lines: 0u64, matches: 0u64, started: false, stopped: None, stop_line: 0u64, done: false, binary_offset: None, bytes_printed: 0u64, start_ns: if ((*(*run).opts).json || (*(*run).opts).stats) {
 rt::now_ns()
 } else {
@@ -31057,6 +31084,7 @@ break;
 };
 }
 bgrep_PopOutcome::Work { item: mut item, out_buf: mut out_buf, dir_rel: mut dir_rel, dir_cstr: mut dir_cstr, rel_off: mut rel_off, .. } => {
+let _sorting = crate::ordered::Sorting::new(bgrep_par_threads((*(*run).opts).threads));
 match item {
 bgrep_WorkItem::Dir(mut dt) => {
 bgrep_process_sorted_dir(dt, out_buf, &(*root_dir), root_path, &(*run), rules, &(*pool), tok, &mut w);

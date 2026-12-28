@@ -92,6 +92,10 @@ no faster than bgrep:
 - Folders of large files, such as logs: a word in 8 files of 30 MB takes 8 ms instead of 43 (ripgrep: 16). Threads with
   nothing else to do help with files of 4 MB and more. This costs about a third more processor time, and 17 MB of memory where
   bgrep allocates 2 (ripgrep: about 60 to 70). Folders of smaller files take the same time as before.
+- Since version 0.1.2, in a 256 MB log: `kgrep word < log` takes 13 ms instead of 43 (ripgrep: 46), `-m 20` with a rare word
+  11 instead of 19 (ripgrep: 23), and `cat log | kgrep word` 38 instead of 48 (ripgrep: 48), of which `cat` alone needs about 28. `-m`
+  uses about three times the processor time for that. `-l` for a rare word and `--sort path` in the folder of logs take about
+  30% less time. A pipe from a slower program, such as `zcat`, isn't any faster.
 - Small projects: about 12% less time. With 8,000 files it is about 4%.
 
 Some patterns without fixed text (`[0-9a-f]{12}`, `\w{15,}`) and some searches for non-English text are several times

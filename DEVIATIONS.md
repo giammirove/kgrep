@@ -82,10 +82,18 @@ For all searches of folders and large files, whatever the pattern:
 - Threads that search one large file and print lines don't wait for each other. bgrep works in rounds: each thread searches a
   block, all wait, one prints, and with line numbers the blocks are searched a second time. Here each thread takes the next
   block, numbers and formats its lines in one go, and blocks are printed in order as they get ready. This also works at a
-  terminal, where bgrep uses one thread. `--vimgrep`, `-m` and more than 64 lines of context still use bgrep's way.
+  terminal, where bgrep uses one thread. `--vimgrep` and more than 64 lines of context still use bgrep's way.
   (`src/ordered.rs`)
 - Threads with nothing else to do help with large files in a folder (4 MB and more) in the same way, and leave when the
-  folder has work for them. In bgrep one thread searches each of those files. (`ordered::in_folder`)
+  folder has work for them. In bgrep one thread searches each of those files. This includes `-l`, `-c`, `-m` and `--sort`,
+  the last for files up to 256 MB. (`ordered::in_folder`, `Helper::rest_of_file`)
+- With `-m`, one thread searches the first 1 MB of a large file, and others join if there is more to do. At the block with the
+  last match that is wanted, bgrep's code takes over. (`ordered::limited`)
+- `kgrep word < file` is searched like a file with a name. bgrep reads it as a stream with one thread. (`ordered::redirected`)
+- When data comes through a pipe faster than one thread searches it, a second one helps, and more if both are always busy
+  searching. They take turns reading, and stop when nothing comes for 2 ms. Output can be up to about 1 ms later than in
+  bgrep, and kgrep can exit a few milliseconds later. If the data has a NUL byte, how much is printed before it depends on
+  how the data arrives, as in bgrep, and can also differ after a line of several 100 KB. (`ordered::Helper`)
 - A folder with only files in it is searched like any other when printing lines without line numbers. bgrep first splits its
   large files into parts, and if a part has more than 1 MB of output, throws that away and searches the whole file again with
   one thread. (`bgrep_flat_stripe_mode`)
