@@ -161,6 +161,23 @@ pub fn early(dir: &std_os_DirFd, names: &std_bytes_Bytes, off: u64, len: u64, sh
     step
 }
 
+// The file system this thread has seen last, by its device number, and whether its files end where a read returns less.
+thread_local! { static DEVICE: std::cell::Cell<Option<(u64, bool)>> = const { std::cell::Cell::new(None) } }
+/// The device a folder is on. bgrep asks for the type of the file system in each folder. For that, ext4 adds up counters of
+/// all processors, and threads that do so at the same time wait for each other: 10 us instead of 0.3.
+#[inline]
+pub fn device(dir: i32) -> Option<u64> {
+    use std::os::{fd::FromRawFd, unix::fs::MetadataExt};
+    if !ON { return None }
+    // SAFETY: the folder stays open, as `file` is never dropped.
+    let file = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(dir) });
+    file.metadata().ok().map(|m| m.dev())
+}
+#[inline]
+pub fn known_device(dev: Option<u64>) -> Option<bool> { DEVICE.get().filter(|(d, _)| Some(*d) == dev).map(|(_, trusted)| trusted) }
+#[inline]
+pub fn learn_device(dev: Option<u64>, trusted: bool) -> bool { if let Some(d) = dev { DEVICE.set(Some((d, trusted))) } trusted }
+
 /// Whether all threads of the crew have started. Until then, more work makes more of them start.
 static ALL_STARTED: AtomicBool = AtomicBool::new(false);
 /// Threads without work, apart from those that will find some in the queue. A thread takes a while to wake up, and if

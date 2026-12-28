@@ -78,6 +78,8 @@ For all searches of folders and large files, whatever the pattern:
 
 - Each thread that searches a folder has its own table of open files. Threads share one by default, and wait for each other
   whenever they open or close a file. (`own_files`; needs Linux 5.9, and stays shared where that isn't allowed)
+- The type of the file system is asked for once per device and thread, not in each folder, as threads that ask ext4 at the
+  same time wait for each other. (`device`, in `bgrep_lean_trusts_short_eof`)
 - With several threads, large files in a folder are read. bgrep maps them into memory, which also makes threads wait.
 - Threads that search one large file and print lines don't wait for each other. bgrep works in rounds: each thread searches a
   block, all wait, one prints, and with line numbers the blocks are searched a second time. Here each thread takes the next

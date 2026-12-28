@@ -30224,6 +30224,10 @@ pub fn bgrep_lean_trusts_short_eof(mut dir: &std_os_DirFd, mut follow: bool) -> 
 if (follow || !(rt::target_linux())) {
 return false;
 };
+let dev: Option<u64> = crate::faster::device((*dir).raw);
+if let Some(known) = crate::faster::known_device(dev) {
+return known;
+};
 let mut magic: u64 = (match (std_os_DirFd_linux_fs_magic(&(*dir))) { Ok(v) => v,
 Err(e) => match e.open() {
 FailV::std_os_Errno(std_os_Errno { .. }) => {
@@ -30232,7 +30236,7 @@ return false;
 _ => unreachable!()
 }
 });
-((((((magic == 0xEF53_u64) || (magic == 0x5846_5342_u64)) || (magic == 0x9123_683E_u64)) || (magic == 0x0102_1994_u64)) || (magic == 0x794C_7630_u64)) || (magic == 0x2FC1_2FC1_u64))
+crate::faster::learn_device(dev, ((((((magic == 0xEF53_u64) || (magic == 0x5846_5342_u64)) || (magic == 0x9123_683E_u64)) || (magic == 0x0102_1994_u64)) || (magic == 0x794C_7630_u64)) || (magic == 0x2FC1_2FC1_u64)))
 }
 pub fn bgrep_lean_read_in_dir(mut dir: &std_os_DirFd, mut names: &std_bytes_Bytes, mut off: u64, mut len: u64, scratch: &mut std_bytes_Bytes, mut policy: bgrep_ReadPolicy, mut trust_short: bool) -> bgrep_Load {
 if ((!(trust_short) || !(matches!(&policy.known_size, None))) || !((matches!(&policy.encoding, bgrep_Encoding::Auto) || matches!(&policy.encoding, bgrep_Encoding::None)))) {
