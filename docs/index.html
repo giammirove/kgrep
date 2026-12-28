@@ -59,7 +59,7 @@ h3 small{font-weight:400;color:var(--ink2);margin-left:.7rem}summary{cursor:poin
 
 <h2>What this does and doesn't show</h2>
 <ul>
-<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 6 of the 42 commands: 5 on Russian text and a near tie. In the worst one it takes 0.19 seconds, bgrep about 26 and the plain translation about 22.</li>
+<li><strong>bgrep isn't always faster.</strong> In <a href="#suite">ripgrep's own suite</a>, ripgrep wins 5 of the 42 commands, all on Russian text. In the worst one it takes 0.18 seconds, bgrep about 28 and the plain translation about 24.</li>
 <li><strong>Much of the speed comes from using more cores.</strong> bgrep and kgrep split one large file between threads, and ripgrep doesn't. On one thread, a large file takes about the same time in all three.</li>
 <li><strong>How the test files lie in memory matters.</strong> Up to version 0.1.1 they were searched as downloaded, which made ripgrep up to twice as slow on large files. They are now read from disk again first, which lowers the averages of bgrep and the plain translation.</li>
 <li><strong>It covers one program.</strong> It says nothing about Blood's other benchmarks.</li>
@@ -106,6 +106,6 @@ function draw(R,T,facts,chart,table,memory,averages){
 }
 draw(RESULTS.rows,SAME,null,'chart','table','memory-table');draw(SUITE.rows,ALL,'suite-facts','suite-chart','suite-table','suite-memory',true);
 $('setup').textContent=`Median of ${RESULTS.runs} runs on the same computer.`;
-$('suite-setup').textContent=`Median of ${SUITE.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}. All programs printed the same lines every time. Between full runs, the averages change by about 4%, mostly with the processor's temperature. Most rows with the same code are within 20% of each other. In two Russian searches that ignore case, kgrep was about 25 to 35% faster in every run.`;
+$('suite-setup').textContent=`Median of ${SUITE.runs} runs on ${RESULTS.cpu}, ${RESULTS.threads} threads, ${RESULTS.date}. All programs printed the same lines every time. Between full runs, the averages change by about 6%, mostly with the processor's temperature. Most rows with the same code are within 20% of each other. In two Russian searches that ignore case, kgrep was about 25 to 35% faster in every run.`;
 </script>
 </html>
