@@ -43,6 +43,9 @@ fn counts(o: &bgrep_Options, shape: bgrep_Shape) -> bool {
         && !bgrep_opts_count_keeps_window(o) && !bgrep_summary_keeps_after_context(o, shape)
 }
 
+/// Whether a large file in a folder is searched with `in_folder`.
+pub fn shares(o: &bgrep_Options, shape: bgrep_Shape) -> bool { FOLDER.get().is_some() && (prints(o, shape) || counts(o, shape)) && bgrep_can_map_encoding(o) }
+
 /// A block of whole lines. `lines` is known after counting, `part` after searching.
 #[derive(Default)]
 struct Block { end: u64, lines: u64, counted: bool, part: Option<bgrep_RenderedPart>, ctx: Option<bgrep_Ctx>, text: Option<Arc<std_bytes_Bytes>> }
@@ -92,7 +95,7 @@ pub fn search(path: &[u8], o: &bgrep_Options, e: &bgrep_Engine, paint: &bgrep_Pa
 }
 
 /// Files in folders from this size on are worth more than one thread.
-const SHARED_MIN: u64 = 4 << 20;
+pub const SHARED_MIN: u64 = 4 << 20;
 /// Blocks that must be left for each thread before another joins. Below that, starting it doesn't save any time.
 const JOIN_FOR: u64 = 16;
 /// Threads that joined others in searching a file.
@@ -150,7 +153,7 @@ pub fn in_folder(path: &[u8], o: &bgrep_Options, e: &bgrep_Engine, paint: &bgrep
     Ok(None)
 }
 
-fn start(o: &bgrep_Options) -> bgrep_StreamState { bgrep_StreamState {
+pub fn start(o: &bgrep_Options) -> bgrep_StreamState { bgrep_StreamState {
     base: 0, line_no: 1, remaining: bgrep_file_limit(o), matched_lines: 0, matches: 0, started: false, stopped: None, stop_line: 0,
     done: false, binary_offset: None, bytes_printed: 0, start_ns: if o.json || o.stats { crate::rt::now_ns() } else { 0 }, last_match_end: 0, keep_summary_after: false,
 } }

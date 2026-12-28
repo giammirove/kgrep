@@ -3863,9 +3863,9 @@ o.implicit_root = true;
 Ok(o)
 }
 pub const bgrep_VERSION_TRIPLE_K: Str = Str::const_new("0.1.9"); pub static bgrep_VERSION_TRIPLE: Str = bgrep_VERSION_TRIPLE_K;
-pub const bgrep_VERSION_TEXT_K: Str = Str::const_new(concat!("kgrep ", env!("CARGO_PKG_VERSION"), " (bgrep 0.1.9)")); pub static bgrep_VERSION_TEXT: Str = bgrep_VERSION_TEXT_K;
+pub const bgrep_VERSION_TEXT_K: Str = Str::const_new(concat!("kgrep ", env!("CARGO_PKG_VERSION"))); pub static bgrep_VERSION_TEXT: Str = bgrep_VERSION_TEXT_K;
 pub const bgrep_USAGE_LINE_K: Str = Str::const_new("usage: kgrep [OPTIONS] PATTERN [PATH ...]"); pub static bgrep_USAGE_LINE: Str = bgrep_USAGE_LINE_K;
-pub const bgrep_HELP_TEXT_K: Str = Str::const_new("Recursive line-oriented searcher: bgrep, translated from Blood to Rust.\n\nUSAGE:\n  kgrep [OPTIONS] PATTERN [PATH ...]\n  kgrep [OPTIONS] -e PATTERN ... [PATH ...]\n  kgrep --files [PATH ...]\n\nSEARCH OPTIONS:\n  -e, --regexp PATTERN        Pattern to search for (may repeat)\n  -f, --file FILE             Search for patterns from FILE, one per line\n  -F, --fixed-strings         Treat patterns as literal strings\n  -U, --multiline             Enable matching across multiple lines\n      --no-multiline          Disable matching across multiple lines\n      --multiline-dotall      Allow '.' to match newlines when -U is enabled\n      --no-multiline-dotall   Disallow '.' matching newlines when -U is enabled\n  -P, --pcre2                 Enable PCRE2 syntax (lookarounds, backreferences)\n      --no-pcre2              Disable PCRE2 syntax\n      --auto-hybrid-regex     Use PCRE2 only when the pattern requires it\n      --engine ENGINE         Select regex engine: default, pcre2, or auto\n      --no-unicode            Disable Unicode mode (ASCII \\w, \\d, \\s, \\b and case folding)\n      --no-pcre2-unicode      Disable Unicode globally across engines\n      --unicode               Enable Unicode mode (default)\n      --pcre2-unicode         Enable Unicode mode across engines (default; shared with --unicode)\n  -i, --ignore-case           Case-insensitive search (Unicode simple folding)\n  -s, --case-sensitive        Case-sensitive search (default)\n  -S, --smart-case            Case-insensitive if pattern has no uppercase\n  -v, --invert-match          Select non-matching lines\n  -w, --word-regexp           Match whole words only (Unicode word boundaries)\n  -x, --line-regexp           Only show matches surrounded by line boundaries\n  -a, --text                  Search binary files as if they were text\n      --binary                Search binary files (print notice, no raw bytes)\n  -z, --search-zip            Search compressed files (gzip, bzip2, xz, lz4, zstd)\n      --no-search-zip         Don't search compressed files\n  -m, --max-count NUM         Limit matching lines per file\n  -j, --threads NUM           Number of worker threads (0 = auto)\n      --sort MODE             Sort ascending: none (default), path, modified, accessed, created\n      --sortr MODE            Sort descending: none, path, modified, accessed, created\n      --sort-files            Alias for --sort path\n      --no-sort-files         Disable result sorting (default)\n      --no-config             Never read configuration files\n      --cache / --no-cache    Reuse persistent search cache (opt-in; BGREP_CACHE=1)\n      --mmap / --no-mmap      Check a named file for NUL as ripgrep's mmap or read buffer does\n\nFILTER OPTIONS:\n  -d, --max-depth NUM         Limit directory traversal depth\n      --maxdepth NUM          Alias for --max-depth\n  -L, --follow                Follow symbolic links (with cycle detection)\n      --no-follow             Don't follow symbolic links\n      --max-filesize SIZE     Skip walked files larger than SIZE (K/M/G suffix)\n  -g, --glob GLOB             Include or exclude paths matching GLOB\n  -G, --glob-not GLOB         Exclude paths matching GLOB (same as -g '!GLOB'; -G '!GLOB' includes)\n      --iglob GLOB            Case-insensitive include/exclude GLOB\n      --glob-case-insensitive Process all glob patterns case insensitively\n      --no-glob-case-insensitive\n                              Restore case-sensitive glob matching (default)\n      --ignore-file PATH      Load additional gitignore-format rules from PATH\n      --ignore-file-case-insensitive\n                              Match ignore-file globs case insensitively\n      --no-ignore-dot         Don't read .ignore files\n      --no-ignore-global      Don't read the global gitignore\n      --no-ignore-exclude     Don't read .git/info/exclude\n      --no-ignore-files       Don't read any --ignore-file\n      --one-file-system       Don't cross file system boundaries\n      --require-git           Only respect ignore files inside git repositories (default)\n  -t, --type TYPE             Only search files matching TYPE (repeatable)\n  -T, --type-not TYPE         Exclude files matching TYPE (repeatable)\n      --type-add SPEC         Add a new glob for a file type (NAME:GLOB)\n      --type-clear TYPE       Clear all globs previously defined for TYPE\n      --type-list             Print all built-in file types and exit 0\n  -E, --encoding ENC          Text encoding: auto, none, utf-8, utf-16, utf-16le,\n                              utf-16be, latin1, iso-8859-1, windows-1252, cp1252\n      --no-encoding           Reset encoding to auto (default)\n  -., --hidden                Search hidden files and directories\n      --no-hidden             Don't search hidden files and directories\n      --no-ignore             Ignore .gitignore and .ignore files\n      --no-ignore-vcs         Ignore .gitignore/.git/info/exclude (keep .ignore)\n      --no-ignore-parent      Don't respect ignore files in parent directories\n      --no-require-git        Respect .gitignore files even outside a git repository\n  -u, --unrestricted          Reduce filtering (-u no-ignore, -uu hidden, -uuu binary)\n\nOUTPUT OPTIONS:\n  -c, --count                 Print matching line count per file\n      --count-matches         Print individual match count per file\n      --include-zero          Print 0 counts under -c/--count-matches\n      --no-include-zero       Omit 0 counts under -c/--count-matches\n  -l, --files-with-matches    Print paths with at least one match\n      --files-without-match   Print paths with no matches\n      --files                 Print each file that would be searched\n      --json                  Emit ripgrep-compatible JSON Lines\n  -o, --only-matching         Print each matching span on its own line\n  -r, --replace TEXT          Replace matches with TEXT ($0, $1, ${name}, $$)\n  -q, --quiet                 Suppress match/path output; exit 0 on first match (--stats/--json\n                              scan all and print summary unless -m 0 or zero total patterns from\n                              -f without -v; --files --stats still scans and prints no summary)\n  -p, --pretty                Alias for --color always --heading --line-number\n      --heading               Print file path heading above matches (TTY default)\n      --no-heading            Print file path on every matching line\n  -H, --with-filename         Print file path prefix\n  -I, --no-filename           Suppress file path prefix\n  -n, --line-number           Print 1-based line numbers (TTY default)\n  -N, --no-line-number        Suppress line numbers\n      --column                Print 1-based column number (implies -n)\n      --no-column             Suppress column numbers\n      --vimgrep               Print path:line:col:text once per match\n      --stats                 Print summary search statistics\n      --passthru              Print both matching and non-matching lines\n      --crlf                  Treat CRLF (\\r\\n) as line terminator\n      --no-crlf               Disable CRLF handling without overriding --null-data (rg 16.0.0)\n  -b, --byte-offset           Print 0-based byte offset for each line or match\n      --no-byte-offset        Suppress byte offsets\n  -0, --null                  Terminate/separate file paths with NUL bytes\n      --null-data             Use NUL as the line terminator instead of newline\n      --path-separator SEP    Replace '/' in printed paths with SEP\n  -M, --max-columns NUM       Omit lines longer than NUM bytes (0 disables)\n      --max-columns-preview   Print a preview for lines exceeding --max-columns\n      --no-max-columns-preview\n                              Omit previews for lines exceeding --max-columns\n  -A, --after-context NUM     Print NUM lines after each match\n  -B, --before-context NUM    Print NUM lines before each match\n  -C, --context NUM           Print NUM lines before and after each match\n      --trim                  Trim leading ASCII whitespace on printed lines\n      --context-separator SEP Print SEP between non-adjacent context groups\n      --no-context-separator  Omit the context group separator\n      --color WHEN            never, always, auto, or ansi\n      --colors SPEC           Set path, line, column, match, or highlight colors\n      --line-buffered         Flush stdout after each output chunk\n      --block-buffered        Buffer stdout in 64 KiB blocks\n      --field-match-separator SEP\n      --field-context-separator SEP\n      --hyperlink-format FMT  none, default (OSC-8 file:// paths), or a terminal's target\n      --no-messages           Suppress file error messages\n  -h, --help                  Print this help message and exit 0\n  -V, --version               Print version and exit 0\n\nNOT IN BGREP:\n  --in FILE, --in0 FILE       Search the paths listed in FILE (one per line, or NUL-separated)\n  --max-bytes N               Search only the first N bytes of each file\n  --stop-on-nonmatch          Stop at the first non-matching line after a match\n  --pre COMMAND               Search the output of COMMAND for each file\n  --pre-glob GLOB             Only use --pre for files matching GLOB\n  --debug                     Show which files are skipped"); pub static bgrep_HELP_TEXT: Str = bgrep_HELP_TEXT_K;
+pub const bgrep_HELP_TEXT_K: Str = Str::const_new("Recursive line-oriented searcher\n\nUSAGE:\n  kgrep [OPTIONS] PATTERN [PATH ...]\n  kgrep [OPTIONS] -e PATTERN ... [PATH ...]\n  kgrep --files [PATH ...]\n\nSEARCH OPTIONS:\n  -e, --regexp PATTERN        Pattern to search for (may repeat)\n  -f, --file FILE             Search for patterns from FILE, one per line\n  -F, --fixed-strings         Treat patterns as literal strings\n  -U, --multiline             Enable matching across multiple lines\n      --no-multiline          Disable matching across multiple lines\n      --multiline-dotall      Allow '.' to match newlines when -U is enabled\n      --no-multiline-dotall   Disallow '.' matching newlines when -U is enabled\n  -P, --pcre2                 Enable PCRE2 syntax (lookarounds, backreferences)\n      --no-pcre2              Disable PCRE2 syntax\n      --auto-hybrid-regex     Use PCRE2 only when the pattern requires it\n      --engine ENGINE         Select regex engine: default, pcre2, or auto\n      --no-unicode            Disable Unicode mode (ASCII \\w, \\d, \\s, \\b and case folding)\n      --no-pcre2-unicode      Disable Unicode globally across engines\n      --unicode               Enable Unicode mode (default)\n      --pcre2-unicode         Enable Unicode mode across engines (default; shared with --unicode)\n  -i, --ignore-case           Case-insensitive search (Unicode simple folding)\n  -s, --case-sensitive        Case-sensitive search (default)\n  -S, --smart-case            Case-insensitive if pattern has no uppercase\n  -v, --invert-match          Select non-matching lines\n  -w, --word-regexp           Match whole words only (Unicode word boundaries)\n  -x, --line-regexp           Only show matches surrounded by line boundaries\n  -a, --text                  Search binary files as if they were text\n      --binary                Search binary files (print notice, no raw bytes)\n  -z, --search-zip            Search compressed files (gzip, bzip2, xz, lz4, zstd)\n      --no-search-zip         Don't search compressed files\n  -m, --max-count NUM         Limit matching lines per file\n  -j, --threads NUM           Number of worker threads (0 = auto)\n      --sort MODE             Sort ascending: none (default), path, modified, accessed, created\n      --sortr MODE            Sort descending: none, path, modified, accessed, created\n      --sort-files            Alias for --sort path\n      --no-sort-files         Disable result sorting (default)\n      --no-config             Never read configuration files\n      --cache / --no-cache    Reuse persistent search cache (opt-in; BGREP_CACHE=1)\n      --mmap / --no-mmap      Check a named file for NUL as ripgrep's mmap or read buffer does\n\nFILTER OPTIONS:\n  -d, --max-depth NUM         Limit directory traversal depth\n      --maxdepth NUM          Alias for --max-depth\n  -L, --follow                Follow symbolic links (with cycle detection)\n      --no-follow             Don't follow symbolic links\n      --max-filesize SIZE     Skip walked files larger than SIZE (K/M/G suffix)\n  -g, --glob GLOB             Include or exclude paths matching GLOB\n  -G, --glob-not GLOB         Exclude paths matching GLOB (same as -g '!GLOB'; -G '!GLOB' includes)\n      --iglob GLOB            Case-insensitive include/exclude GLOB\n      --glob-case-insensitive Process all glob patterns case insensitively\n      --no-glob-case-insensitive\n                              Restore case-sensitive glob matching (default)\n      --ignore-file PATH      Load additional gitignore-format rules from PATH\n      --ignore-file-case-insensitive\n                              Match ignore-file globs case insensitively\n      --no-ignore-dot         Don't read .ignore files\n      --no-ignore-global      Don't read the global gitignore\n      --no-ignore-exclude     Don't read .git/info/exclude\n      --no-ignore-files       Don't read any --ignore-file\n      --one-file-system       Don't cross file system boundaries\n      --require-git           Only respect ignore files inside git repositories (default)\n  -t, --type TYPE             Only search files matching TYPE (repeatable)\n  -T, --type-not TYPE         Exclude files matching TYPE (repeatable)\n      --type-add SPEC         Add a new glob for a file type (NAME:GLOB)\n      --type-clear TYPE       Clear all globs previously defined for TYPE\n      --type-list             Print all built-in file types and exit 0\n  -E, --encoding ENC          Text encoding: auto, none, utf-8, utf-16, utf-16le,\n                              utf-16be, latin1, iso-8859-1, windows-1252, cp1252\n      --no-encoding           Reset encoding to auto (default)\n  -., --hidden                Search hidden files and directories\n      --no-hidden             Don't search hidden files and directories\n      --no-ignore             Ignore .gitignore and .ignore files\n      --no-ignore-vcs         Ignore .gitignore/.git/info/exclude (keep .ignore)\n      --no-ignore-parent      Don't respect ignore files in parent directories\n      --no-require-git        Respect .gitignore files even outside a git repository\n  -u, --unrestricted          Reduce filtering (-u no-ignore, -uu hidden, -uuu binary)\n\nOUTPUT OPTIONS:\n  -c, --count                 Print matching line count per file\n      --count-matches         Print individual match count per file\n      --include-zero          Print 0 counts under -c/--count-matches\n      --no-include-zero       Omit 0 counts under -c/--count-matches\n  -l, --files-with-matches    Print paths with at least one match\n      --files-without-match   Print paths with no matches\n      --files                 Print each file that would be searched\n      --json                  Emit ripgrep-compatible JSON Lines\n  -o, --only-matching         Print each matching span on its own line\n  -r, --replace TEXT          Replace matches with TEXT ($0, $1, ${name}, $$)\n  -q, --quiet                 Suppress match/path output; exit 0 on first match (--stats/--json\n                              scan all and print summary unless -m 0 or zero total patterns from\n                              -f without -v; --files --stats still scans and prints no summary)\n  -p, --pretty                Alias for --color always --heading --line-number\n      --heading               Print file path heading above matches (TTY default)\n      --no-heading            Print file path on every matching line\n  -H, --with-filename         Print file path prefix\n  -I, --no-filename           Suppress file path prefix\n  -n, --line-number           Print 1-based line numbers (TTY default)\n  -N, --no-line-number        Suppress line numbers\n      --column                Print 1-based column number (implies -n)\n      --no-column             Suppress column numbers\n      --vimgrep               Print path:line:col:text once per match\n      --stats                 Print summary search statistics\n      --passthru              Print both matching and non-matching lines\n      --crlf                  Treat CRLF (\\r\\n) as line terminator\n      --no-crlf               Disable CRLF handling without overriding --null-data (rg 16.0.0)\n  -b, --byte-offset           Print 0-based byte offset for each line or match\n      --no-byte-offset        Suppress byte offsets\n  -0, --null                  Terminate/separate file paths with NUL bytes\n      --null-data             Use NUL as the line terminator instead of newline\n      --path-separator SEP    Replace '/' in printed paths with SEP\n  -M, --max-columns NUM       Omit lines longer than NUM bytes (0 disables)\n      --max-columns-preview   Print a preview for lines exceeding --max-columns\n      --no-max-columns-preview\n                              Omit previews for lines exceeding --max-columns\n  -A, --after-context NUM     Print NUM lines after each match\n  -B, --before-context NUM    Print NUM lines before each match\n  -C, --context NUM           Print NUM lines before and after each match\n      --trim                  Trim leading ASCII whitespace on printed lines\n      --context-separator SEP Print SEP between non-adjacent context groups\n      --no-context-separator  Omit the context group separator\n      --color WHEN            never, always, auto, or ansi\n      --colors SPEC           Set path, line, column, match, or highlight colors\n      --line-buffered         Flush stdout after each output chunk\n      --block-buffered        Buffer stdout in 64 KiB blocks\n      --field-match-separator SEP\n      --field-context-separator SEP\n      --hyperlink-format FMT  none, default (OSC-8 file:// paths), or a terminal's target\n      --no-messages           Suppress file error messages\n  -h, --help                  Print this help message and exit 0\n  -V, --version               Print version and exit 0\n\nMORE OPTIONS:\n  --in FILE, --in0 FILE       Search the paths listed in FILE (one per line, or NUL-separated)\n  --max-bytes N               Search only the first N bytes of each file\n  --stop-on-nonmatch          Stop at the first non-matching line after a match\n  --pre COMMAND               Search the output of COMMAND for each file\n  --pre-glob GLOB             Only use --pre for files matching GLOB\n  --debug                     Show which files are skipped"); pub static bgrep_HELP_TEXT: Str = bgrep_HELP_TEXT_K;
 pub fn bgrep_help_text() -> Str {
 compact_str::format_compact!("{}\n{}", &bgrep_VERSION_TEXT, &bgrep_HELP_TEXT)
 }
@@ -30302,6 +30302,10 @@ let mut nr: bool = false;
 bgrep_par_walked_step_in(&(*dir), &(*names), off, len, &mut (*shown_buf), &(*opts), &(*engine), fcfg, trust_short_eof, frag_bytes, &mut (*scratch), &mut (*out), &mut (*ctx), &mut (*log), &mut nr)
 }
 pub fn bgrep_par_walked_step_in(mut dir: &std_os_DirFd, mut names: &std_bytes_Bytes, mut off: u64, mut len: u64, shown_buf: &mut std_bytes_Bytes, mut opts: &bgrep_Options, mut engine: &bgrep_Engine, mut fcfg: bgrep_WalkFileCfg, mut trust_short_eof: bool, mut frag_bytes: &[u8], scratch: &mut std_bytes_Bytes, out: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx, log: &mut bgrep_FragmentLog, non_replayable: &mut bool) -> bgrep_WalkFileStep {
+if crate::faster::ON && trust_short_eof {
+fcfg.expect_reg = true;
+fcfg.trust_short = true;
+};
 if bgrep_is_par_direct_step(&(*opts), fcfg) {
 let mut policy: bgrep_ReadPolicy = bgrep_read_policy(&(*opts));
 policy.expect_reg = fcfg.expect_reg;
@@ -31118,7 +31122,7 @@ bgrep_flush(&mut (*sink))?;
 };
 let mut shown_prefix: std_bytes_Bytes = bgrep_make_shown_prefix_bytes(root_path, prefix_mode);
 let mut sort_entries: bool = (bgrep_Options_is_sorted(&(*opts)) && !(bgrep_Options_stop_on_match(&(*opts))));
-if !(bgrep_Options_is_sorted(&(*opts))) && (plan.workers > 1u64) && (*opts).no_ignore && (std_Vec_len(&(*opts).ignore_files) == 0u64) && !((*opts).follow) && matches!(&(*opts).max_filesize, None) && ((excludes.len() as u64) == 0u64) && (std_Vec_len(&(*opts).globs) == 0u64) && matches!(&(*opts).max_depth, None) && matches!(&(*opts).fragments, None) && !((*opts).search_zip) && !((*opts).null_data) && !((*opts).one_file_system) && !((*opts).types.has_inc) && !((*opts).types.has_exc) && bgrep_is_direct_human(&(*opts), color, bgrep_file_shape(&(*opts))) {
+if !(bgrep_Options_is_sorted(&(*opts))) && (plan.workers > 1u64) && (*opts).no_ignore && (std_Vec_len(&(*opts).ignore_files) == 0u64) && !((*opts).follow) && matches!(&(*opts).max_filesize, None) && ((excludes.len() as u64) == 0u64) && (std_Vec_len(&(*opts).globs) == 0u64) && matches!(&(*opts).max_depth, None) && matches!(&(*opts).fragments, None) && !((*opts).search_zip) && !((*opts).null_data) && !((*opts).one_file_system) && !((*opts).types.has_inc) && !((*opts).types.has_exc) && (bgrep_is_direct_human(&(*opts), color, bgrep_file_shape(&(*opts))) || crate::faster::suits_fast_walk(&(*opts))) {
 let mut cap: u64 = if (caps.flush_bytes < bgrep_OUT_CHUNK) {
 caps.flush_bytes
 } else {
@@ -31126,7 +31130,7 @@ bgrep_OUT_CHUNK
 };
 let mut empty_ig: walk_RootIgnore = walk_RootIgnore_empty();
 let mut empty_dig: walk_DirIgnore = walk_DirIgnore_root(false);
-return Ok(bgrep_par_walk_direct_unsorted(root_path, std_bytes_Bytes_view_of(&shown_prefix), &empty_ig, empty_dig, &(*opts), &(*engine), color, plan.workers, cap, sink_mode, false, &mut (*totals), &mut (*sink))?);
+return Ok(bgrep_par_walk_direct_unsorted(root_path, std_bytes_Bytes_view_of(&shown_prefix), &empty_ig, empty_dig, &(*opts), &(*engine), color, plan.workers, cap, sink_mode, false, &mut (*totals), &mut (*sink), &mut (*ctx))?);
 };
 if !(bgrep_Options_is_sorted(&(*opts))) && (plan.workers > 1u64) && (*opts).no_ignore && (std_Vec_len(&(*opts).ignore_files) == 0u64) && !((*opts).follow) && matches!(&(*opts).max_filesize, None) {
 let mut flat_w: u64 = if (plan.pin_budget == 0_u32) && (plan.workers > 4_u64) {
@@ -31320,7 +31324,7 @@ false
 if !(has_sub) && (std_Vec_len(&root_spans) <= bgrep_walk_batch_files(&(*opts), bgrep_SORT_BATCH_FILES)) && !(bgrep_flat_dir_wants_par(&root_dir, &root_names, &root_spans.items[..], &(*opts))) {
 return Ok(bgrep_seq_search_dir_fd(root_path, std_bytes_Bytes_view_of(&shown_prefix), root_dir, &root_ig, walk_DirIgnore_clone_state(&root_dig), &root_errors.items[..], root_names, root_spans, excludes, &(*opts), &(*engine), scfg, frag_bytes, &mut (*totals), &mut (*sink), &mut (*ctx))?);
 };
-if (std_Vec_len(&(*opts).ignore_files) == 0u64) && !((*opts).follow) && matches!(&(*opts).max_filesize, None) && ((excludes.len() as u64) == 0u64) && (std_Vec_len(&(*opts).globs) == 0u64) && matches!(&(*opts).max_depth, None) && matches!(&(*opts).fragments, None) && !((*opts).search_zip) && !((*opts).null_data) && !((*opts).one_file_system) && !((*opts).types.has_inc) && !((*opts).types.has_exc) && bgrep_is_direct_human(&(*opts), color, bgrep_file_shape(&(*opts))) {
+if (std_Vec_len(&(*opts).ignore_files) == 0u64) && !((*opts).follow) && matches!(&(*opts).max_filesize, None) && ((excludes.len() as u64) == 0u64) && ((std_Vec_len(&(*opts).globs) == 0u64) || crate::faster::ON && !((*opts).no_ignore)) && matches!(&(*opts).max_depth, None) && matches!(&(*opts).fragments, None) && !((*opts).search_zip) && !((*opts).null_data) && !((*opts).one_file_system) && (!((*opts).types.has_inc) && !((*opts).types.has_exc) || crate::faster::ON && !((*opts).no_ignore)) && (bgrep_is_direct_human(&(*opts), color, bgrep_file_shape(&(*opts))) || crate::faster::suits_fast_walk(&(*opts))) {
 let mut had_err0: bool = (std_Vec_len(&root_errors) > 0u64);
 for mut ri in 0u64..std_Vec_len(&root_errors) {
 if !((*opts).no_messages) {
@@ -31334,7 +31338,7 @@ bgrep_OUT_CHUNK
 };
 std_os_DirFd_close_quiet(root_dir);
 let mut lean_res: Result<bgrep_ParDirOutcome, std_os_Errno> = (match ('t9: {
-Ok(Ok((match bgrep_par_walk_direct_unsorted(root_path, std_bytes_Bytes_view_of(&shown_prefix), &root_ig, root_dig, &(*opts), &(*engine), color, plan.workers, cap, sink_mode, had_err0, &mut (*totals), &mut (*sink)) { Ok(v) => v, Err(e) => break 't9 Err(e) })))
+Ok(Ok((match bgrep_par_walk_direct_unsorted(root_path, std_bytes_Bytes_view_of(&shown_prefix), &root_ig, root_dig, &(*opts), &(*engine), color, plan.workers, cap, sink_mode, had_err0, &mut (*totals), &mut (*sink), &mut (*ctx)) { Ok(v) => v, Err(e) => break 't9 Err(e) })))
 }) { Ok(v) => v,
 Err(e) => match e.open() {
 FailV::std_os_Errno(std_os_Errno { code: mut code, .. }) => {
@@ -31483,7 +31487,7 @@ std_os_write_raw_all(1i32, std_bytes_Bytes_view_of(&final_st.coalesce_out))?;
 Ok(bgrep_ParDirOutcome { matched: final_st.matched, had_error: final_st.had_error, peak_buffered_bytes: final_st.peak_buffered_bytes })
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct bgrep_LeanWalkCfg<'a> { pub opts: &'a bgrep_Options, pub engine: &'a bgrep_Engine, pub color: bool, pub shape: bgrep_Shape, pub early_64k: bool, pub workers: u64, pub flush_cap: u64, pub sink_mode: bgrep_SinkMode, pub shown_prefix: &'a [u8], pub root_ig: &'a walk_RootIgnore }
+pub struct bgrep_LeanWalkCfg<'a> { pub opts: &'a bgrep_Options, pub engine: &'a bgrep_Engine, pub color: bool, pub shape: bgrep_Shape, pub early_64k: bool, pub workers: u64, pub flush_cap: u64, pub sink_mode: bgrep_SinkMode, pub shown_prefix: &'a [u8], pub root_ig: &'a walk_RootIgnore, pub glob_prefix: &'a [u8] }
 #[derive(Clone, Debug, PartialEq)]
 pub struct bgrep_LeanDirJob { pub path_cstr: std_bytes_Bytes, pub rel_off: u32, pub depth: u32, pub dig_id: u64 }
 #[derive(Clone, Debug, PartialEq)]
@@ -31563,7 +31567,7 @@ let mut n: u64 = std_Vec_len(&(*local_stack));
 if ((workers <= 1_u64) || (n == 0_u64)) {
 return 0_u64;
 };
-if !(force) && (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Acquire) == 0_u32) {
+if !(force) && (crate::faster::idle(&(*pool).idle, &(*pool).ch) == 0_u32) {
 return 0_u64;
 };
 let mut give: u64 = ((n + 1_u64) / 2_u64);
@@ -31593,7 +31597,7 @@ bgrep_lean_release_stack(&(*dig_mx), &mut (*items));
 return;
 };
 let _ = std_sync_Atomic_fetch_add(&(*pool).live, k, std_sync_Ordering::AcqRel);
-let mut send_global: bool = ((workers > 1_u64) && ((force_global || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Acquire) > 0_u32)) || (std_sync_Atomic_load(&(*pool).live, std_sync_Ordering::Relaxed) <= (workers * 4_u64))));
+let mut send_global: bool = ((workers > 1_u64) && ((force_global || (crate::faster::idle(&(*pool).idle, &(*pool).ch) > 0_u32)) || (std_sync_Atomic_load(&(*pool).live, std_sync_Ordering::Relaxed) <= (workers * 4_u64))));
 if send_global {
 while (std_Vec_len(&(*items)) > 0_u64) {
 let mut it: bgrep_LeanWork = (match (std_Vec_pop(&mut (*items))) { Ok(v) => v,
@@ -31640,7 +31644,7 @@ pub fn bgrep_lean_maybe_donate_files(mut cfg: bgrep_LeanWalkCfg<'_>, mut dig_mx:
 if ((cfg.workers <= 1_u64) || (std_sync_Atomic_load(&(*pool).stop, std_sync_Ordering::Relaxed) != 0_u32)) {
 return;
 };
-let mut idle_n: u64 = (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) as u64);
+let mut idle_n: u64 = (crate::faster::idle(&(*pool).idle, &(*pool).ch) as u64);
 if (idle_n == 0_u64) && !(force_huge) {
 return;
 };
@@ -31723,10 +31727,16 @@ std_os_EPIPE
 (*lo).write_errno
 }
 } else if matches!(&cfg.sink_mode, bgrep_SinkMode::Buffer) {
+if crate::faster::Groups::next(&(*cfg.opts)) { let _ = bgrep_push_group_sep_if_needed(&mut (*lo).captured, &(*cfg.opts)); };
 { let a1_1 = std_bytes_Bytes_view_of(&(*out)); std_bytes_Bytes_push_bytes(&mut (*lo).captured, a1_1) };
 0i32
 } else {
 let mut ec: i32 = (match ('t2: {
+if crate::faster::Groups::next(&(*cfg.opts)) {
+let mut sep_buf: std_bytes_Bytes = std_bytes_Bytes_with_capacity(16u64);
+let _ = bgrep_push_group_sep_if_needed(&mut sep_buf, &(*cfg.opts));
+(match std_os_write_raw_all(1i32, std_bytes_Bytes_view_of(&sep_buf)) { Ok(v) => v, Err(e) => break 't2 Err(e) });
+};
 (match std_os_write_raw_all(1i32, std_bytes_Bytes_view_of(&(*out))) { Ok(v) => v, Err(e) => break 't2 Err(e) });
 Ok(0i32)
 }) { Ok(v) => v,
@@ -31800,7 +31810,7 @@ while (fi < end) {
 if (std_sync_Atomic_load(&(*pool).stop, std_sync_Ordering::Relaxed) != 0_u32) {
 break;
 };
-if (cfg.workers > 1_u64) && (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) > 0_u32) {
+if (cfg.workers > 1_u64) && (crate::faster::idle(&(*pool).idle, &(*pool).ch) > 0_u32) {
 bgrep_lean_maybe_donate_files(cfg, &(*dig_mx), &(*pool), dctx, std_bytes_Bytes_view_of(&(*names)), spans, fi, &mut end, false, false, &mut (*local_stack));
 if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 };
@@ -31809,7 +31819,13 @@ let mut off: u64 = (sp.off as u64);
 let mut len: u64 = (sp.len as u64);
 std_bytes_Bytes_truncate(&mut (*shown_buf), prefix_len);
 std_bytes_Bytes_push_bytes(&mut (*shown_buf), &std_bytes_Bytes_view_of(&(*names))[off as usize..(off + len) as usize]);
-let mut step: bgrep_WalkFileStep = { let a2_8 = (dctx.trust_short && matches!(&sp.kind, std_sys_FileKind::File)); let a2_9 = b""; bgrep_par_walked_step(&(*dir), &(*names), off, len, &mut (*shown_buf), &(*cfg.opts), &(*cfg.engine), fcfg, a2_8, a2_9, &mut (*scratch), &mut (*out), &mut (*ctx), &mut (*log)) };
+let mut before: (u64, bool) = (std_bytes_Bytes_len(&(*out)), (*ctx).printed_any);
+let mut early: Option<bgrep_WalkFileStep> = if cfg.early_64k && dctx.trust_short && matches!(&sp.kind, std_sys_FileKind::File) {
+crate::faster::early(&(*dir), &(*names), off, len, std_bytes_Bytes_view_of(&(*shown_buf)), &(*cfg.opts), &(*cfg.engine), fcfg, &mut (*scratch), &mut (*out), &mut (*ctx))
+} else {
+None
+};
+let mut step: bgrep_WalkFileStep = match early { Some(step) => step, None => { let a2_8 = (dctx.trust_short && matches!(&sp.kind, std_sys_FileKind::File)); let a2_9 = b""; bgrep_par_walked_step(&(*dir), &(*names), off, len, &mut (*shown_buf), &(*cfg.opts), &(*cfg.engine), fcfg, a2_8, a2_9, &mut (*scratch), &mut (*out), &mut (*ctx), &mut (*log)) } };
 let mut res: Result<bgrep_FileHit, i32> = match step {
 bgrep_WalkFileStep::Done { res: mut r, .. } => {
 r
@@ -31818,7 +31834,7 @@ bgrep_WalkFileStep::Huge { fd: mut hfd, size: mut size, .. } => {
 if (cfg.workers > 1_u64) {
 let mut force_huge: bool = (size >= bgrep_PAR_HUGE_MIN);
 if let Some(crew) = crew { crew.hurry() };
-if (force_huge || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) > 0_u32)) {
+if (force_huge || (crate::faster::idle(&(*pool).idle, &(*pool).ch) > 0_u32)) {
 bgrep_lean_maybe_donate_files(cfg, &(*dig_mx), &(*pool), dctx, std_bytes_Bytes_view_of(&(*names)), spans, (fi + 1_u64), &mut end, true, force_huge, &mut (*local_stack));
 if let Some(crew) = crew { crew.grow(&(*pool).live, &(*pool).idle) };
 };
@@ -31839,7 +31855,7 @@ Ok(hit)
 }
 None => {
 if let Some(hit) = (match crate::ordered::in_folder(shown_v, &(*cfg.opts), &(*cfg.engine), &paint, shape, std_os_BorrowedFd_raw_fd(std_os_Fd_borrow(&hfd)), size, &mut (*out), &mut (*ctx)) { Ok(v) => v, Err(e) => break 't3 Err(e) }) { break 't3 Ok(Ok(hit)) };
-Ok((match bgrep_huge_search_serial(shown_v, &(*cfg.opts), &(*cfg.engine), &mut (*scratch), &mut (*out), &mut (*ctx), &paint, shape, &hfd, size, bgrep_PathOrigin::Walked, bgrep_CHUNK, bgrep_SinkMode::Buffer) { Ok(v) => v, Err(e) => break 't3 Err(e) }))
+Ok((match bgrep_huge_search_serial(shown_v, &(*cfg.opts), &(*cfg.engine), &mut (*scratch), &mut (*out), &mut (*ctx), &paint, shape, &hfd, size, bgrep_PathOrigin::Walked, if crate::faster::ON && cfg.early_64k { let _ = (match std_os_Fd_lseek(&hfd, 0_i64, std_os_SEEK_SET) { Ok(v) => v, Err(e) => break 't3 Err(e) }); bgrep_READ_BLOCK } else { bgrep_CHUNK }, bgrep_SinkMode::Buffer) { Ok(v) => v, Err(e) => break 't3 Err(e) }))
 }
 })
 }) { Ok(v) => v,
@@ -31875,8 +31891,10 @@ if bgrep_record_hit(&mut (*totals), hit) {
 };
 }
 };
+crate::faster::Groups::file(before, std_bytes_Bytes_len(&(*out)), &(*ctx));
 if (std_bytes_Bytes_len(&(*out)) >= thresh) {
 bgrep_lean_flush(&(*pool), cfg, &mut (*out));
+(*ctx).printed_any = false;
 };
 fi += 1_u64;
 };
@@ -32052,12 +32070,14 @@ bgrep_lean_note_err(&(*pool), bgrep_fmt_walk_err(&(*bad)));
 };
 };
 };
+let mut has_globs: bool = (std_Vec_len(&(*cfg.opts).globs) > 0u64);
+let mut glob_parent: std_bytes_Bytes = if has_globs { bgrep_make_glob_parent_bytes(cfg.glob_prefix, rel_v) } else { std_bytes_Bytes_new() };
 for mut si in 0u64..std_Vec_len(&spans) {
 let mut sp: walk_RawDirItem = spans.items[si as usize];
 let mut off: u64 = (sp.off as u64);
 let mut len: u64 = (sp.len as u64);
 let mut leaf: &[u8] = &std_bytes_Bytes_view_of(&names)[off as usize..(off + len) as usize];
-let mut keep: bool = bgrep_keep_dir_entry(&(*cfg.opts), &[][..], &(*cfg.root_ig), &dig, rel_v, rel_v, leaf, sp, &mut ig_scratch, &mut glob_scratch);
+let mut keep: bool = bgrep_keep_dir_entry(&(*cfg.opts), &[][..], &(*cfg.root_ig), &dig, if has_globs { std_bytes_Bytes_view_of(&glob_parent) } else { rel_v }, rel_v, leaf, sp, &mut ig_scratch, &mut glob_scratch);
 if keep {
 if matches!(&sp.kind, std_sys_FileKind::Dir) {
 std_Vec_push(&mut kept_dirs, sp);
@@ -32166,9 +32186,10 @@ bgrep_lean_release_stack(&(*dig_mx), &mut local_stack);
 bgrep_lean_flush(&(*pool), cfg, &mut out);
 bgrep_LeanWorkerRes { totals: totals, matched: matched, had_error: had_error }
 }
-pub fn bgrep_par_walk_direct_unsorted(mut root_path: &[u8], mut shown_prefix: &[u8], mut root_ig: &walk_RootIgnore, mut root_dig: walk_DirIgnore, mut opts: &bgrep_Options, mut engine: &bgrep_Engine, mut color: bool, mut workers: u64, mut flush_cap: u64, mut sink_mode: bgrep_SinkMode, mut init_had_error: bool, totals: &mut bgrep_Totals, sink: &mut std_bytes_Bytes) -> Result<bgrep_ParDirOutcome, Fail> {
+pub fn bgrep_par_walk_direct_unsorted(mut root_path: &[u8], mut shown_prefix: &[u8], mut root_ig: &walk_RootIgnore, mut root_dig: walk_DirIgnore, mut opts: &bgrep_Options, mut engine: &bgrep_Engine, mut color: bool, mut workers: u64, mut flush_cap: u64, mut sink_mode: bgrep_SinkMode, mut init_had_error: bool, totals: &mut bgrep_Totals, sink: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx) -> Result<bgrep_ParDirOutcome, Fail> {
 let mut shape: bgrep_Shape = bgrep_file_shape(&(*opts));
-let mut cfg: bgrep_LeanWalkCfg<'_> = bgrep_LeanWalkCfg { opts: &(*opts), engine: &(*engine), color: color, shape: shape, early_64k: bgrep_is_early_stream(&(*opts), shape), workers: workers, flush_cap: flush_cap, sink_mode: sink_mode, shown_prefix: shown_prefix, root_ig: &(*root_ig) };
+let mut glob_prefix: std_bytes_Bytes = if (std_Vec_len(&(*opts).globs) > 0u64) { bgrep_glob_prefix_bytes_for(shown_prefix) } else { std_bytes_Bytes_new() };
+let mut cfg: bgrep_LeanWalkCfg<'_> = bgrep_LeanWalkCfg { opts: &(*opts), engine: &(*engine), color: color, shape: shape, early_64k: bgrep_is_early_stream(&(*opts), shape), workers: workers, flush_cap: flush_cap, sink_mode: sink_mode, shown_prefix: shown_prefix, root_ig: &(*root_ig), glob_prefix: std_bytes_Bytes_view_of(&glob_prefix) };
 let mut dig_mx: std_sync_Mutex<walk_DigBank> = std_sync_Mutex_new(walk_DigBank_new());
 let mut root_dig_id: u64 = if (*opts).no_ignore {
 let _ = root_dig;
@@ -32190,6 +32211,7 @@ let mut idle: std_sync_Atomic<u32> = std_sync_Atomic_new(0_u32);
 let mut stop: std_sync_Atomic<u32> = std_sync_Atomic_new(0_u32);
 let mut out_mx: std_sync_Mutex<bgrep_LeanOut> = std_sync_Mutex_new(bgrep_LeanOut { captured: std_bytes_Bytes_new(), errs: std_Vec { items: vec![] }, epipe: false, write_errno: 0i32 });
 let mut pool: bgrep_LeanPool = bgrep_LeanPool { ch: work_ch, live: live, idle: idle, stop: stop, out: out_mx };
+crate::faster::Groups::begin(&(*ctx));
 let mut n_w: u64 = if (workers > 1_u64) {
 workers
 } else {
@@ -32222,6 +32244,7 @@ let _ = std_sync_Atomic_into_inner(live);
 let _ = std_sync_Atomic_into_inner(idle);
 let _ = std_sync_Atomic_into_inner(stop);
 let mut lo: bgrep_LeanOut = std_sync_Mutex_into_inner(out_mx);
+crate::faster::Groups::end(&mut (*ctx));
 if (lo.write_errno != 0i32) {
 return Err(Fail::std_os_Errno(std_os_Errno { code: lo.write_errno }));
 };
@@ -33301,6 +33324,16 @@ if (std_bytes_Bytes_cap(&(*scratch)) > bgrep_READ_BLOCK) {
 std_bytes_Bytes_clear(&mut (*scratch));
 };
 let mut paint: bgrep_Paint = bgrep_make_paint(shown, &(*opts), fcfg.color, fcfg.shape);
+if fcfg.trust_short && fcfg.expect_reg {
+match (match crate::faster::first_piece(shown, &(*opts), &(*engine), fcfg, &fd, &paint, &mut (*scratch), &mut (*out), &mut (*ctx)) { Ok(v) => v, Err(e) => break 't1 Err(e) }) {
+crate::faster::Piece::Done(hit) => return Ok(hit),
+crate::faster::Piece::Large(_) => {
+std_bytes_Bytes_clear(&mut (*scratch));
+let _ = (match std_os_Fd_lseek(&fd, 0_i64, std_os_SEEK_SET) { Ok(v) => v, Err(e) => break 't1 Err(e) });
+}
+crate::faster::Piece::Other => {}
+};
+};
 let mut known_sz: u64 = 0_u64;
 if fcfg.allow_mmap && fcfg.expect_reg && rt::target_linux() && (*opts).walk_mmap && !((*opts).binary) && !((*opts).null_data) && !((*opts).multiline) && matches!(&(*opts).fragments, None) && bgrep_is_count_only(&(*opts)) && (matches!(&(*opts).encoding, bgrep_Encoding::Auto) || matches!(&(*opts).encoding, bgrep_Encoding::None)) && (match ('t3: {
 let _ = (match std_os_Fd_lseek(&fd, 0_i64, std_os_SEEK_CUR) { Ok(v) => v, Err(e) => break 't3 Err(e) });
@@ -34750,7 +34783,7 @@ if (k == 0u64) {
 return;
 };
 let _ = std_sync_Atomic_fetch_add(&(*pool).live, k, std_sync_Ordering::AcqRel);
-let mut send_global: bool = ((workers > 1u64) && ((force_global || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Acquire) > 0_u32)) || (std_sync_Atomic_load(&(*pool).live, std_sync_Ordering::Relaxed) <= (workers * 4u64))));
+let mut send_global: bool = ((workers > 1u64) && ((force_global || (crate::faster::idle(&(*pool).idle, &(*pool).ch) > 0_u32)) || (std_sync_Atomic_load(&(*pool).live, std_sync_Ordering::Relaxed) <= (workers * 4u64))));
 if send_global {
 while (std_Vec_len(&(*items)) > 0u64) {
 let mut it: bgrep_UnsortedWork = (match (std_Vec_pop(&mut (*items))) { Ok(v) => v,
@@ -34781,7 +34814,7 @@ std_Vec_push(&mut (*local_stack), it);
 }
 pub fn bgrep_donate_unsorted_half(mut dig_mx: &std_sync_Mutex<walk_DigBank>, mut pool: &bgrep_UnsortedPool, mut workers: u64, local_stack: &mut std_Vec<bgrep_UnsortedWork>) {
 let mut n: u64 = std_Vec_len(&(*local_stack));
-if (((workers <= 1u64) || (n == 0u64)) || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Acquire) == 0_u32)) {
+if (((workers <= 1u64) || (n == 0u64)) || (crate::faster::idle(&(*pool).idle, &(*pool).ch) == 0_u32)) {
 return;
 };
 let mut give: u64 = ((n + 1u64) / 2u64);
@@ -35174,7 +35207,7 @@ let mut canc: std_Vec<bgrep_DevIno> = bgrep_clone_dev_inos(&cur_anc.items[..]);
 };
 let mut batch_files: u64 = bgrep_walk_batch_files(&(*wcfg.opts), bgrep_PAR_BATCH_FILES);
 let mut flat_big: bool = ((((((job.depth == 0_u32) && (std_Vec_len(&subs) == 0_u64)) && (pc.workers > 1_u64)) && (std_Vec_len(&kept_files) > 1_u64)) && (std_Vec_len(&kept_files) <= batch_files)) && bgrep_flat_dir_wants_par(&dir, &names, &kept_files.items[..], &(*wcfg.opts)));
-let mut do_split: bool = (flat_big || ((std_Vec_len(&kept_files) > batch_files) && ((std_Vec_len(&kept_files) >= (batch_files * 2u64)) || (std_sync_Atomic_load(&(*pool).idle, std_sync_Ordering::Relaxed) > 0_u32))));
+let mut do_split: bool = (flat_big || ((std_Vec_len(&kept_files) > batch_files) && ((std_Vec_len(&kept_files) >= (batch_files * 2u64)) || (crate::faster::idle(&(*pool).idle, &(*pool).ch) > 0_u32))));
 let mut inline_end: u64 = if flat_big {
 1_u64
 } else if do_split {

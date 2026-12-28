@@ -53,6 +53,7 @@ pub struct Crew { size: u64, started: AtomicU64, hurry: AtomicBool, since: std::
 
 pub fn run_crew<T: Send>(size: u64, work: impl Fn(&Crew) -> T + Sync) -> std_Vec<T> {
     let results = std::sync::Mutex::new(Vec::new());
+    ALL_STARTED.store(false, Relaxed);
     let each = |crew: &Crew| { let r = work(crew); results.lock().unwrap().push(r) };
     let each: &(dyn Fn(&Crew) + Sync) = &each;
     // SAFETY: this function waits for every thread it started, and a panic aborts the process, so
@@ -122,6 +123,7 @@ impl Crew {
             return
         }
         *self.running.0.lock().unwrap() += 1;
+        if started + 1 == self.size { ALL_STARTED.store(true, Relaxed) }
         // SAFETY: `run_crew` returns only after this thread is done with both.
         let (crew, idle) = unsafe { (&*(self as *const Crew), &*(idle as *const std_sync_Atomic<u32>)) };
         let work = move |early: bool| {
@@ -140,6 +142,95 @@ impl Crew {
     }
 }
 
+/// A file in a folder for such a search. If it is large and doesn't start with a match, the caller gets it back, to hand
+/// the files after it to other threads and then search it with those that are free. Returns nothing if bgrep's way is needed.
+pub fn early(dir: &std_os_DirFd, names: &std_bytes_Bytes, off: u64, len: u64, shown: &[u8], o: &bgrep_Options, e: &bgrep_Engine, mut fcfg: bgrep_WalkFileCfg,
+             scratch: &mut std_bytes_Bytes, out: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx) -> Option<bgrep_WalkFileStep> {
+    if !ON || o.search_zip || o.null_data || o.multiline || bgrep_late_nul_named(o, bgrep_PathOrigin::Walked) { return None }
+    (fcfg.expect_reg, fcfg.trust_short) = (true, true);
+    let fd = std_os_DirFd_open_file_at_in(dir, names, off, len).ok()?;
+    let paint = bgrep_make_paint(shown, o, fcfg.color, fcfg.shape);
+    std_bytes_Bytes_clear(scratch);
+    let step = match first_piece(shown, o, e, fcfg, &fd, &paint, scratch, out, ctx) {
+        Ok(Piece::Done(hit)) => Some(bgrep_WalkFileStep::Done { res: Ok(hit) }),
+        Ok(Piece::Large(size)) => return Some(bgrep_WalkFileStep::Huge { fd, size, key: None, existing_pos: 0 }),
+        Ok(Piece::Other) => None,
+        Err(e) => Some(bgrep_WalkFileStep::Done { res: Err(match e.open() { FailV::std_os_Errno(e) => e.code, _ => std_os_EINVAL }) }),
+    };
+    std_os_close_quiet(fd);
+    step
+}
+
+/// Whether all threads of the crew have started. Until then, more work makes more of them start.
+static ALL_STARTED: AtomicBool = AtomicBool::new(false);
+/// Threads without work, apart from those that will find some in the queue. A thread takes a while to wake up, and if
+/// it counts as idle until then, all others give it work, in ever smaller pieces.
+#[inline]
+pub fn idle<T>(idle: &std_sync_Atomic<u32>, queue: &std_sync_Channel<T>) -> u32 {
+    let n = std_sync_Atomic_load(idle, std_sync_Ordering::Acquire);
+    if n > 0 && ALL_STARTED.load(Relaxed) { n.saturating_sub(queue.2.load(Relaxed)) } else { n }
+}
+
+/// Whether bgrep's faster way to search a folder can be used. bgrep does so only to print lines in the simplest way, but
+/// it also works for lists, counts, colors and `-o`, and with `Groups` for headings and context.
+pub fn suits_fast_walk(o: &bgrep_Options) -> bool {
+    ON && !(o.quiet || o.json || o.stats || o.passthru || o.multiline || matches!(o.mode, bgrep_Mode::Files))
+}
+
+/// The separators between the files' groups of lines, for headings and context. Each thread collects the output of several
+/// files, and only knows when it prints them whether something came before.
+pub struct Groups;
+static PRINTED: AtomicBool = AtomicBool::new(false);
+thread_local! { static STARTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; static ANY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+impl Groups {
+    pub fn begin(ctx: &bgrep_Ctx) { PRINTED.store(ctx.printed_any, Relaxed); STARTS.set(false); ANY.set(false) }
+    pub fn end(ctx: &mut bgrep_Ctx) { if ON { ctx.printed_any = PRINTED.load(Relaxed) } }
+    /// After each file. `before` is how much output there was before it, and whether that has a group.
+    pub fn file(before: (u64, bool), len: u64, ctx: &bgrep_Ctx) {
+        if len > before.0 && !before.1 && ctx.printed_any { STARTS.set(true) }
+        ANY.set(ctx.printed_any)
+    }
+    /// Whether what this thread prints now needs a separator before it. The caller has the lock for the output.
+    pub fn next(o: &bgrep_Options) -> bool {
+        let (starts, any) = (STARTS.take(), ANY.take());
+        let before = if any { PRINTED.swap(true, Relaxed) } else { PRINTED.load(Relaxed) };
+        ON && before && starts && (bgrep_use_heading(o) || matches!(bgrep_file_shape(o), bgrep_Shape::Context))
+    }
+}
+
+pub enum Piece { Done(bgrep_FileHit), Large(u64), Other }
+/// For searches that may stop early, such as `-l`. bgrep reads 64 KB at a time, and once more to see that the file has ended.
+/// This reads 256 KB, as bgrep does for other searches. If that returns less, the file has ended (`expect_reg` and `trust_short`).
+/// With a NUL byte in it, it matters which 64 KB it is in, so that is left to bgrep's way.
+pub fn first_piece(shown: &[u8], o: &bgrep_Options, e: &bgrep_Engine, fcfg: bgrep_WalkFileCfg, fd: &std_os_Fd, paint: &bgrep_Paint,
+                   scratch: &mut std_bytes_Bytes, out: &mut std_bytes_Bytes, ctx: &mut bgrep_Ctx) -> Result<Piece, Fail> {
+    if !ON || o.null_data || o.multiline || bgrep_late_nul_named(o, bgrep_PathOrigin::Walked) { return Ok(Piece::Other) }
+    // The memory for 256 KB is only taken when there is a file that needs it.
+    let first = if std_bytes_Bytes_cap(scratch) < bgrep_CHUNK { bgrep_READ_BLOCK } else { bgrep_CHUNK };
+    let mut got = std_bytes_Bytes_read_from_fd_upto(scratch, fd, first)?;
+    if got == first && first < bgrep_CHUNK {
+        std_bytes_Bytes_reserve(scratch, bgrep_CHUNK - got);
+        got += std_bytes_Bytes_read_from_fd_upto(scratch, fd, bgrep_CHUNK - got)?;
+    }
+    let data = std_bytes_Bytes_view_of(scratch);
+    if matches!(bgrep_resolve_head_encoding(o.encoding, data).0, bgrep_BomKind::None) && (o.text || bgrep_find_nul_range(data, 0, got) == got) {
+        let ended = got < bgrep_CHUNK;
+        let lines = if ended { got } else { bgrep_last_line_end(data, 0) };
+        let mut st = crate::ordered::start(o);
+        if lines > 0 { bgrep_stream_part(shown, o, e, &mut st, out, ctx, paint, fcfg.shape, &data[..lines as usize])? }
+        if ended || st.matched_lines > 0 {
+            return Ok(Piece::Done(bgrep_finish_stream_ok(shown, o, e, st, 0, out, ctx, paint, fcfg.shape, fcfg.sink_mode)?))
+        }
+        if !fcfg.allow_mmap {
+            let size = std_os_regular_file_size(fd);
+            if size >= crate::ordered::SHARED_MIN && crate::ordered::shares(o, fcfg.shape) { return Ok(Piece::Large(size)) }
+        }
+    }
+    std_bytes_Bytes_clear(scratch);
+    std_os_Fd_lseek(fd, 0, std_os_SEEK_SET)?;
+    Ok(Piece::Other)
+}
+
 /// Where a batch of files is from, for giving some of them to another thread.
 pub struct Share<'a> { root_id: u32, dir: &'a std_bytes_Bytes, rel_off: u32, follow: bool, since: Option<(std::time::Instant, u64)> }
 
@@ -151,7 +242,7 @@ impl<'a> Share<'a> {
     /// several large files alone. Returns the new end.
     #[inline]
     pub fn files(&mut self, names: &std_bytes_Bytes, spans: &[walk_RawDirItem], i: u64, end: u64, pool: &bgrep_UnsortedPool, crew: Option<&Crew>) -> u64 {
-        if !ON || end - i < 2 || std_sync_Atomic_load(&pool.idle, std_sync_Ordering::Relaxed) == 0 { return end }
+        if !ON || end - i < 2 || idle(&pool.idle, &pool.ch) == 0 { return end }
         let now = std::time::Instant::now();
         let Some((start, first)) = self.since else { self.since = Some((now, i)); return end };
         let left = (end - i) as u128;

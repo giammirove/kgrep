@@ -33,21 +33,22 @@ pub fn std_sync_Mutex_with<T, R>(m: &std_sync_Mutex<T>, body: impl FnOnce(&mut T
 
 // ---- unbounded channel
 struct Chan<T> { q: VecDeque<T>, closed: bool }
-pub struct std_sync_Channel<T>(std::sync::Mutex<Chan<T>>, std::sync::Condvar);
+/// The last field is the number of items that wait, and is only a hint.
+pub struct std_sync_Channel<T>(std::sync::Mutex<Chan<T>>, std::sync::Condvar, pub std::sync::atomic::AtomicU32);
 #[derive(Clone, Debug, PartialEq)] pub enum std_sync_SendError<T> { Full { item: T }, Closed { item: T } }
 #[derive(Clone, Copy, Debug, PartialEq)] pub struct std_sync_ChannelClosed {}
-pub fn std_sync_Channel_unbounded<T>() -> std_sync_Channel<T> { std_sync_Channel(std::sync::Mutex::new(Chan { q: VecDeque::new(), closed: false }), std::sync::Condvar::new()) }
+pub fn std_sync_Channel_unbounded<T>() -> std_sync_Channel<T> { std_sync_Channel(std::sync::Mutex::new(Chan { q: VecDeque::new(), closed: false }), std::sync::Condvar::new(), std::sync::atomic::AtomicU32::new(0)) }
 pub fn std_sync_Channel_send<T>(c: &std_sync_Channel<T>, item: T) -> Result<(), std_sync_SendError<T>> {
     let mut g = c.0.lock().unwrap();
     if g.closed { return Err(std_sync_SendError::Closed { item }); }
-    g.q.push_back(item); drop(g); c.1.notify_one(); Ok(())
+    g.q.push_back(item); c.2.store(g.q.len() as u32, at::Ordering::Relaxed); drop(g); c.1.notify_one(); Ok(())
 }
 pub fn std_sync_Channel_close<T>(c: &std_sync_Channel<T>) { c.0.lock().unwrap().closed = true; c.1.notify_all() }
 /// Queued items are still delivered after `close`; then it fails.
 pub fn std_sync_Channel_recv<T>(c: &std_sync_Channel<T>) -> Result<T, Fail> {
     let mut g = c.0.lock().unwrap();
     loop {
-        if let Some(v) = g.q.pop_front() { return Ok(v); }
+        if let Some(v) = g.q.pop_front() { c.2.store(g.q.len() as u32, at::Ordering::Relaxed); return Ok(v); }
         if g.closed { return Err(Fail::std_sync_ChannelClosed(std_sync_ChannelClosed {})); }
         g = c.1.wait(g).unwrap();
     }

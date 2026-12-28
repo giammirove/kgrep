@@ -102,6 +102,14 @@ For all searches of folders and large files, whatever the pattern:
   files. The others start when there is work for them. bgrep starts all of them right before the search. (`start_helpers`, `Crew`)
 - A thread with several large files left gives half of them to an idle one, also with `-l`, `-t` and other options where
   bgrep doesn't. (`Share`)
+- bgrep has a faster and a slower way to search a folder, and uses the faster one only to print lines in the simplest form.
+  Here it is also used for `-l`, `-c`, `-m`, `-o`, colors, headings and context, and with `-t` and `-g`.
+  (`suits_fast_walk`, `Groups`)
+- `-l`, `-m1` and others that stop at the first match read up to 256 KB of a file at once, like other searches, and don't check
+  again for the end of the file. bgrep reads 64 KB at a time for these. Files with a NUL byte there are still read its way.
+  (`first_piece`, `early`)
+- A thread that waits only counts as idle if there isn't already work for it in the queue. Otherwise others give away
+  their work in ever smaller pieces until it wakes up. (`idle`)
 - The description of all options is built once. bgrep builds it four times per run. (`Options`)
 - Ignore files are read with a buffer of their size. bgrep makes room for 64 KB each time. (`walk_read_fd_bounded_ignore`)
 - The number of processors is asked for once. bgrep reads the container's limits from files several times per run.
